@@ -722,4 +722,30 @@ describe('Column API: duplicate identifiers', function (): void {
 
         expect($executed)->toBeEmpty();
     });
+
+    it('rejects duplicates regardless of defaultSort configured before columns', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+            ->defaultSort('title')
+            ->columns([
+                Column::make('title')->sortable(),
+                Column::make('title'),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(DuplicateColumnException::class, 'title');
+    });
+
+    it('rejects duplicates regardless of defaultSort configured after columns', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+            ->columns([
+                Column::make('title'),
+                Column::make('title')->sortable(),
+            ])
+            ->defaultSort('title')
+            ->handle(datatableRequest()))
+            ->toThrow(DuplicateColumnException::class, 'title');
+    });
 });

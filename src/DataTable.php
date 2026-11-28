@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Traits\Conditionable;
+use TooInfinity\InertiaDataTables\Exceptions\DuplicateColumnException;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
 use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
 
@@ -50,6 +51,8 @@ final readonly class DataTable
      */
     public function columns(array $columns): self
     {
+        $this->validateUniqueIdentifiers($columns);
+
         $newTable = new self(
             query: $this->query,
             columns: $columns,
@@ -176,6 +179,32 @@ final readonly class DataTable
         $processor = new QueryProcessor($this->columns, $this->exposeAll, $this->responseKeys);
 
         return $processor->process($this->query, $request, $this->defaultSortColumn, $this->defaultSortDirection, $this->perPage);
+    }
+
+    /**
+     * Ensure every declared column identifier is unique within the DataTable.
+     *
+     * Column identifiers index the column registry, so a duplicate would
+     * silently overwrite an earlier declaration there and in default-sort
+     * validation. Reject immediately, before any query executes.
+     *
+     * @param  array<int, Column>  $columns
+     *
+     * @throws DuplicateColumnException When any identifier is declared more than once.
+     */
+    private function validateUniqueIdentifiers(array $columns): void
+    {
+        $names = [];
+
+        foreach ($columns as $column) {
+            $name = $column->name;
+
+            if (isset($names[$name])) {
+                throw DuplicateColumnException::duplicate($name);
+            }
+
+            $names[$name] = true;
+        }
     }
 
     /**
