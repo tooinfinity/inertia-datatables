@@ -1,5 +1,14 @@
 # Release Notes
 
+## [0.2.0](https://github.com/tooinfinity/inertia-datatables/compare/v0.1.0...v0.2.0) (2026-11-28)
+
+
+### Features
+
+* add column alignment support to data tables ([#161](https://github.com/tooinfinity/inertia-datatables/issues/161)) ([c49c056](https://github.com/tooinfinity/inertia-datatables/commit/c49c056ce5f6dfdd27f430e8c9f0d4fff3a9129a))
+* add Conditionable trait to DataTable and Column ([#164](https://github.com/tooinfinity/inertia-datatables/issues/164)) ([4f7d24f](https://github.com/tooinfinity/inertia-datatables/commit/4f7d24fc30861d601f03a267737542db5674ef55))
+* support multiple response keys in projected data ([#159](https://github.com/tooinfinity/inertia-datatables/issues/159)) ([7b34e04](https://github.com/tooinfinity/inertia-datatables/commit/7b34e0477c2832b04f38256e1b7027a2aa81f210))
+
 ## [0.1.0](https://github.com/tooinfinity/inertia-datatables/compare/v0.0.1...v0.1.0) (2026-11-28)
 
 
