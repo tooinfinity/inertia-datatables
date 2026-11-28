@@ -230,7 +230,7 @@ Column::make('email')
         $isAdmin,
         fn (Column $column) => $column->searchable()->sortable(),
     )
-    ->unless(
+    ->when(
         $hideEmail,
         fn (Column $column) => $column->hidden(),
     );
