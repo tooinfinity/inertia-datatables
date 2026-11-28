@@ -379,4 +379,77 @@ describe('Column', function (): void {
             'align' => 'left',
         ]);
     });
+
+    describe('conditionable configuration', function (): void {
+        it('applies configuration when the condition is truthy', function (): void {
+            $column = Column::make('name');
+
+            $result = $column->when(true, fn (Column $column): Column => $column->sortable());
+
+            expect($result->sortable)->toBeTrue();
+        });
+
+        it('does not apply configuration when the condition is falsy', function (): void {
+            $column = Column::make('name');
+
+            $result = $column->when(false, fn (Column $column): Column => $column->sortable());
+
+            expect($result->sortable)->toBeFalse();
+        });
+
+        it('does not apply configuration when the unless condition is truthy', function (): void {
+            $column = Column::make('name');
+
+            $result = $column->unless(true, fn (Column $column): Column => $column->sortable());
+
+            expect($result->sortable)->toBeFalse();
+        });
+
+        it('applies configuration when the unless condition is falsy', function (): void {
+            $column = Column::make('name');
+
+            $result = $column->unless(false, fn (Column $column): Column => $column->sortable());
+
+            expect($result->sortable)->toBeTrue();
+        });
+
+        it('supports chaining multiple configuration methods inside a conditional callback', function (): void {
+            $column = Column::make('name');
+
+            $result = $column->when(true, fn (Column $column): Column => $column->searchable()->sortable()->hidden());
+
+            expect($result->searchable)->toBeTrue();
+            expect($result->sortable)->toBeTrue();
+            expect($result->hidden)->toBeTrue();
+        });
+
+        it('leaves the original instance unchanged', function (): void {
+            $original = Column::make('name');
+
+            $original->when(true, fn (Column $column): Column => $column->sortable());
+
+            expect($original->sortable)->toBeFalse();
+        });
+
+        it('returns a new instance when configuration is applied', function (): void {
+            $original = Column::make('name');
+
+            $result = $original->when(true, fn (Column $column): Column => $column->sortable());
+
+            expect($result)->not->toBe($original);
+        });
+
+        it('applies the default callback when the condition is falsy and a default is provided', function (): void {
+            $column = Column::make('name');
+
+            $result = $column->when(
+                false,
+                fn (Column $column): Column => $column->sortable(),
+                fn (Column $column): Column => $column->searchable(),
+            );
+
+            expect($result->searchable)->toBeTrue();
+            expect($result->sortable)->toBeFalse();
+        });
+    });
 });

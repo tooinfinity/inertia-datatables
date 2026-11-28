@@ -207,6 +207,41 @@ Column::make('status')->align('center');           // Align cells and header to 
 
 `->align()` accepts `left`, `center` or `right` and defaults to `left`. The alignment is applied to both the column header and its data cells. Older responses without an `align` property remain left-aligned.
 
+### Conditional Configuration
+
+`DataTable` and `Column` use Laravel's native `Illuminate\Support\Traits\Conditionable` trait, so you can configure them fluently based on a condition with `when()` and `unless()`. Both classes are immutable, so the callback must return the newly configured instance.
+
+```php
+$users = DataTable::query(User::query())
+    ->columns([
+        Column::make('name')->searchable()->sortable(),
+        Column::make('email')->searchable()->sortable(),
+    ])
+    ->when(
+        $isAdmin,
+        fn (DataTable $table) => $table->perPage(50)->responseKey('id'),
+    )
+    ->handle();
+```
+
+```php
+Column::make('email')
+    ->when(
+        $isAdmin,
+        fn (Column $column) => $column->searchable()->sortable(),
+    )
+    ->when(
+        $hideEmail,
+        fn (Column $column) => $column->hidden(),
+    );
+```
+
+- `when($condition, $callback)` applies `$callback` when the condition is truthy.
+- `unless($condition, $callback)` applies `$callback` when the condition is falsy.
+- An optional third `$default` callback runs when the condition does not match.
+- When the condition does not match (and no default is given), the original instance is returned unchanged.
+- The original instance is never mutated by the package's configuration methods. When a callback returns a newly configured instance, that instance is returned by the conditional.
+
 ### Relation, Aliased and Computed Columns
 
 A column name is both the response key and the database column. When they differ,
