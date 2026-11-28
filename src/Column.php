@@ -6,12 +6,15 @@ namespace TooInfinity\InertiaDataTables;
 
 use BackedEnum;
 use Closure;
+use Illuminate\Support\Traits\Conditionable;
 use InvalidArgumentException;
 use JsonSerializable;
 use ReflectionEnum;
 
 final readonly class Column implements JsonSerializable
 {
+    use Conditionable;
+
     /**
      * @param  array<int, array{value: int|string, label: string}>  $filterOptions
      * @param  Closure|null  $searchUsing  Receives the query builder, the search term and the boolean operator.

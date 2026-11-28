@@ -7,6 +7,7 @@ namespace TooInfinity\InertiaDataTables;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
+use Illuminate\Support\Traits\Conditionable;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
 use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
 
@@ -15,6 +16,8 @@ use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
  */
 final readonly class DataTable
 {
+    use Conditionable;
+
     /**
      * @param  EloquentBuilder<TModel>|QueryBuilder  $query
      * @param  array<int, Column>  $columns
