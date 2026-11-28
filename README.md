@@ -240,7 +240,7 @@ Column::make('email')
 - `unless($condition, $callback)` applies `$callback` when the condition is falsy.
 - An optional third `$default` callback runs when the condition does not match.
 - When the condition does not match (and no default is given), the original instance is returned unchanged.
-- The original instance is never mutated; a conditional always returns a new instance.
+- The original instance is never mutated by the package's configuration methods. When a callback returns a newly configured instance, that instance is returned by the conditional.
 
 ### Relation, Aliased and Computed Columns
 
