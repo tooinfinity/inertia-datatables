@@ -17,7 +17,7 @@ final readonly class Column implements JsonSerializable
 
     /**
      * @param  array<int, array{value: int|string, label: string}>  $filterOptions
-     * @param  Closure|null  $searchUsing  Receives the query builder, the search term and the boolean operator.
+     * @param  Closure|null  $searchUsing  Receives the query builder, the LIKE-normalized search term (LIKE metacharacters `!`, `%`, `_` and `\` are already escaped with the `!` escape character) and the boolean operator. The term must not be escaped again.
      * @param  Closure|null  $sortUsing  Receives the query builder and the sort direction.
      * @param  Closure|null  $filterUsing  Receives the query builder and the filter value.
      * @param  Closure|null  $value  Receives the row and returns the value exposed for this column.
@@ -172,8 +172,17 @@ final readonly class Column implements JsonSerializable
     /**
      * Search the column with a custom query callback.
      *
-     * The callback receives the query builder, the search term and the boolean
-     * operator that has to be applied to the constraint.
+     * The callback receives the query builder, the LIKE-normalized search term
+     * and the boolean operator (`and` or `or`) that has to be applied to the
+     * constraint.
+     *
+     * The search term is normalized once by the package: LIKE metacharacters
+     * `!`, `%`, `_` and `\` are already escaped using `!` as the explicit SQL
+     * LIKE escape character. The callback must not escape the term a second
+     * time. Callbacks that build their own LIKE conditions must use the `!`
+     * escape character and an explicit `ESCAPE '!'` clause to preserve the
+     * package's matching semantics. The callback does not receive raw request
+     * input.
      */
     public function searchUsing(Closure $callback): self
     {
