@@ -1,5 +1,12 @@
 # Release Notes
 
+## [0.2.1](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.0...v0.2.1) (2026-11-29)
+
+
+### Bug Fixes
+
+* reject duplicate DataTable column identifiers during configuration ([#167](https://github.com/tooinfinity/inertia-datatables/issues/167)) ([8b78fc7](https://github.com/tooinfinity/inertia-datatables/commit/8b78fc70a2c4fb0edc986b44153a297a45ab2619))
+
 ## [0.2.0](https://github.com/tooinfinity/inertia-datatables/compare/v0.1.0...v0.2.0) (2026-11-28)
 
 
