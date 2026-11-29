@@ -23,6 +23,11 @@
 ## [0.1.0](https://github.com/tooinfinity/inertia-datatables/compare/v0.0.1...v0.1.0) (2026-11-28)
 
 
+### Breaking Changes
+
+* **security:** restrict response data to declared columns by default — add client-required fields to `columns()`, use `->responseKey('id')` to include an additional row key, or use `->exposeAll()` to restore the previous unrestricted behavior ([#58](https://github.com/tooinfinity/inertia-datatables/issues/58)) ([b658ac2](https://github.com/tooinfinity/inertia-datatables/commit/b658ac28fc67032aca9d65f8d8473a30202b089a))
+
+
 ### Features
 
 * add exception handler trait for 400 responses ([ea5129d](https://github.com/tooinfinity/inertia-datatables/commit/ea5129d2fab3466ed417b8c45a9c0c94211c35be))
@@ -70,7 +75,6 @@
 * return 422 for invalid table input ([#42](https://github.com/tooinfinity/inertia-datatables/issues/42)) ([157ce48](https://github.com/tooinfinity/inertia-datatables/commit/157ce48aeb9d4f06fa1d1212af6ad7deb2070cfb))
 * **search:** escape LIKE patterns portably ([#43](https://github.com/tooinfinity/inertia-datatables/issues/43)) ([da0fbae](https://github.com/tooinfinity/inertia-datatables/commit/da0fbae27157e5d2d53ec1de40e188fca0658893)), closes [#13](https://github.com/tooinfinity/inertia-datatables/issues/13)
 * **search:** ignore numeric query keys ([#39](https://github.com/tooinfinity/inertia-datatables/issues/39)) ([7c2552a](https://github.com/tooinfinity/inertia-datatables/commit/7c2552a425c40e9414470287dc21b10e4fda64fd))
-* **security:** restrict response data to declared columns ([#58](https://github.com/tooinfinity/inertia-datatables/issues/58)) ([b658ac2](https://github.com/tooinfinity/inertia-datatables/commit/b658ac28fc67032aca9d65f8d8473a30202b089a))
 * **ui:** add accessible pagination navigation and result announcements ([#134](https://github.com/tooinfinity/inertia-datatables/issues/134)) ([d1f9ab3](https://github.com/tooinfinity/inertia-datatables/commit/d1f9ab38b54f14ddad665b73d635318f7c87f18a))
 * **ui:** restore three-state sorting and shift-click multi-sorting ([#131](https://github.com/tooinfinity/inertia-datatables/issues/131)) ([ca15e41](https://github.com/tooinfinity/inertia-datatables/commit/ca15e4153d0c97dc07a640f4a463cd64d0aed343))
 * **ui:** use accessible menu selection items for filter options ([#135](https://github.com/tooinfinity/inertia-datatables/issues/135)) ([5ca1f52](https://github.com/tooinfinity/inertia-datatables/commit/5ca1f5233b74483f4b8c505260117b69a72ae25d))
