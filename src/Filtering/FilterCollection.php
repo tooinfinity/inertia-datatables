@@ -201,19 +201,19 @@ final readonly class FilterCollection implements Countable, IteratorAggregate, J
             // Check if it's a flat array (all keys are integers 0, 1, 2...)
             $keys = array_keys($value);
             if ($keys !== range(0, count($keys) - 1)) {
-                throw InvalidFilterException::invalidValue('filter', 'Nested arrays are not allowed');
+                throw InvalidFilterException::invalidValue('filter', 'Nested arrays are not allowed')->forRequest();
             }
 
             // Check for nested arrays in values
             foreach ($value as $item) {
                 if (is_array($item)) {
-                    throw InvalidFilterException::invalidValue('filter', 'Nested arrays are not allowed');
+                    throw InvalidFilterException::invalidValue('filter', 'Nested arrays are not allowed')->forRequest();
                 }
             }
 
             // Limit array size
             if (count($value) > $maxValues) {
-                throw InvalidFilterException::invalidValue('filter', "Filter value array exceeds maximum of {$maxValues} items");
+                throw InvalidFilterException::invalidValue('filter', "Filter value array exceeds maximum of {$maxValues} items")->forRequest();
             }
 
             // Sanitize each item
@@ -226,7 +226,7 @@ final readonly class FilterCollection implements Countable, IteratorAggregate, J
                     }
                     $sanitized[] = $sanitizedItem;
                 } else {
-                    throw InvalidFilterException::invalidValue('filter', 'Filter values must be scalar or null');
+                    throw InvalidFilterException::invalidValue('filter', 'Filter values must be scalar or null')->forRequest();
                 }
             }
 

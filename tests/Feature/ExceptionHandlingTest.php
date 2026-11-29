@@ -109,3 +109,78 @@ it('keeps invalid default sort directions as developer-facing exceptions', funct
         ->defaultSort('name', 'invalid'))
         ->toThrow(InvalidSortException::class, 'Invalid sort direction [invalid]. Expected "asc" or "desc".');
 });
+
+describe('malformed filter input', function (): void {
+    it('returns 422 for malformed filter values', function (string $query, string $message): void {
+        makeTestRoute('/malformed-filter', [
+            Column::make('name')->searchable()->sortable(),
+            Column::make('status')->filterable()->sortable(),
+        ]);
+
+        $response = $this->getJson('/malformed-filter?'.$query);
+
+        $response->assertUnprocessable();
+        $response->assertJsonPath('message', $message);
+        $response->assertJsonPath('errors.query.0', $message);
+    })->with([
+        'nested array value' => [
+            'filters[status][0][x]=1',
+            'Invalid filter value for column [filter]: "Nested arrays are not allowed"',
+        ],
+        'associative array keys' => [
+            'filters[status][x]=1',
+            'Invalid filter value for column [filter]: "Nested arrays are not allowed"',
+        ],
+        'exceeds max filter values' => [
+            implode('&', array_map(fn (int $i): string => "filters[status][]=value{$i}", range(1, 25))),
+            'Invalid filter value for column [filter]: "Filter value array exceeds maximum of 20 items"',
+        ],
+    ]);
+
+    it('redirects Inertia requests back with validation errors for malformed filters', function (string $query, string $message): void {
+        makeTestRoute('/inertia-malformed-filter', [
+            Column::make('name')->searchable()->sortable(),
+            Column::make('status')->filterable()->sortable(),
+        ]);
+
+        $response = $this
+            ->withHeaders([
+                'X-Inertia' => 'true',
+                'Referer' => '/users',
+            ])
+            ->get('/inertia-malformed-filter?'.$query);
+
+        $response->assertRedirect('/users');
+        $response->assertSessionHasErrors('query');
+        expect(session('errors')->first('query'))->toBe($message);
+    })->with([
+        'nested array value' => [
+            'filters[status][0][x]=1',
+            'Invalid filter value for column [filter]: "Nested arrays are not allowed"',
+        ],
+        'associative array keys' => [
+            'filters[status][x]=1',
+            'Invalid filter value for column [filter]: "Nested arrays are not allowed"',
+        ],
+        'exceeds max filter values' => [
+            implode('&', array_map(fn (int $i): string => "filters[status][]=value{$i}", range(1, 25))),
+            'Invalid filter value for column [filter]: "Filter value array exceeds maximum of 20 items"',
+        ],
+    ]);
+
+    it('returns 500 for malformed filters when exception handling is disabled', function (string $query): void {
+        config()->set('inertia-datatables.handle_exceptions', false);
+
+        makeTestRoute('/malformed-filter-disabled', [
+            Column::make('name')->searchable()->sortable(),
+            Column::make('status')->filterable()->sortable(),
+        ]);
+
+        $this->getJson('/malformed-filter-disabled?'.$query)
+            ->assertStatus(500);
+    })->with([
+        'nested array value' => 'filters[status][0][x]=1',
+        'associative array keys' => 'filters[status][x]=1',
+        'exceeds max filter values' => implode('&', array_map(fn (int $i): string => "filters[status][]=value{$i}", range(1, 25))),
+    ]);
+});
