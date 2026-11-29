@@ -9,6 +9,7 @@ use Illuminate\Support\Facades\Schema;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTable;
 use TooInfinity\InertiaDataTables\DataTableRequest;
+use TooInfinity\InertiaDataTables\Exceptions\DuplicateColumnException;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
 use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
 use TooInfinity\InertiaDataTables\Searching\SearchCollection;
@@ -599,5 +600,152 @@ describe('Column API: column validation', function (): void {
             ->handle(datatableRequest());
 
         expect($result->paginator->first()->title)->toBe('Second post');
+    });
+});
+
+describe('Column API: duplicate identifiers', function (): void {
+    it('rejects two columns with the same identifier', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+            ->columns([
+                Column::make('title'),
+                Column::make('title'),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(DuplicateColumnException::class, 'title');
+    });
+
+    it('rejects the same identifier with a different label', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+            ->columns([
+                Column::make('title'),
+                Column::make('title')->label('Different label'),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(DuplicateColumnException::class, 'title');
+    });
+
+    it('rejects the same identifier with different visibility', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+            ->columns([
+                Column::make('title'),
+                Column::make('title')->hidden(),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(DuplicateColumnException::class, 'title');
+    });
+
+    it('rejects the same identifier with different sorting capability', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+            ->columns([
+                Column::make('title'),
+                Column::make('title')->sortable(),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(DuplicateColumnException::class, 'title');
+    });
+
+    it('rejects deterministically when three declarations contain a duplicate', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+            ->columns([
+                Column::make('title'),
+                Column::make('status'),
+                Column::make('title'),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(DuplicateColumnException::class, 'title');
+    });
+
+    it('accepts multiple unique columns', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        $result = DataTable::query(Post::query())
+            ->columns([
+                Column::make('title'),
+                Column::make('status'),
+            ])
+            ->handle(datatableRequest());
+
+        expect($result->paginator->total())->toBe(1);
+        expect($result->paginator->first()->title)->toBe('First post');
+    });
+
+    it('accepts unique columns with different capabilities', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        $result = DataTable::query(Post::query())
+            ->columns([
+                Column::make('title')->searchable()->sortable(),
+                Column::make('status')->filterable()->hidden(),
+            ])
+            ->handle(datatableRequest());
+
+        expect($result->paginator->total())->toBe(1);
+        expect($result->columns[0]['name'])->toBe('title');
+        expect($result->columns[1]['name'])->toBe('status');
+    });
+
+    it('rejects duplicate identifiers with the query builder', function (): void {
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(DB::table('posts'))
+            ->columns([
+                Column::make('title'),
+                Column::make('title'),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(DuplicateColumnException::class, 'title');
+    });
+
+    it('rejects duplicate configuration before the database query executes', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        $executed = [];
+        DB::listen(function () use (&$executed): void {
+            $executed[] = 1;
+        });
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+            ->columns([
+                Column::make('title'),
+                Column::make('title'),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(DuplicateColumnException::class);
+
+        expect($executed)->toBeEmpty();
+    });
+
+    it('rejects duplicates regardless of defaultSort configured before columns', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+            ->defaultSort('title')
+            ->columns([
+                Column::make('title')->sortable(),
+                Column::make('title'),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(DuplicateColumnException::class, 'title');
+    });
+
+    it('rejects duplicates regardless of defaultSort configured after columns', function (): void {
+        createPost('First post', 'Ada Lovelace', 'published');
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+            ->columns([
+                Column::make('title'),
+                Column::make('title')->sortable(),
+            ])
+            ->defaultSort('title')
+            ->handle(datatableRequest()))
+            ->toThrow(DuplicateColumnException::class, 'title');
     });
 });

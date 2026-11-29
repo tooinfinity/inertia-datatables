@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace TooInfinity\InertiaDataTables\Processing;
 
 use TooInfinity\InertiaDataTables\Column;
+use TooInfinity\InertiaDataTables\Exceptions\DuplicateColumnException;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidFilterException;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
@@ -33,7 +34,13 @@ final readonly class ColumnRegistry
     ) {
         $index = [];
         foreach ($columns as $column) {
-            $index[$column->name] = $column;
+            $name = $column->name;
+
+            if (isset($index[$name])) {
+                throw DuplicateColumnException::duplicate($name);
+            }
+
+            $index[$name] = $column;
         }
         $this->index = $index;
     }

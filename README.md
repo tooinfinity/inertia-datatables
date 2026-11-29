@@ -333,6 +333,24 @@ Column::make('title_length')
 
 Unknown columns are still rejected, no matter which options a column declares.
 
+Column identifiers must be unique within a DataTable. The column name is used as
+the response key and to index the column in the table's registry, so declaring
+the same identifier more than once would silently overwrite the earlier
+declaration. Duplicate identifiers are therefore rejected during configuration
+with `TooInfinity\InertiaDataTables\Exceptions\DuplicateColumnException`, which
+identifies the conflicting identifier. Duplicates are never silently renamed,
+merged, or replaced.
+
+```php
+// Invalid: "title" is declared twice.
+Column::make('title'),
+Column::make('title')->sortable(),
+
+// Valid: each identifier appears once.
+Column::make('title')->sortable(),
+Column::make('status')->filterable(),
+```
+
 ### Per-page Defaults
 
 Use `->perPage(15)` to set the table's default page size:
