@@ -139,38 +139,6 @@ final readonly class FilterCollection implements Countable, IteratorAggregate, J
     }
 
     /**
-     * Validate array filter values against allowed options (for select filter type).
-     *
-     * @param  array<string, array<int, array{value: string, label: string}>>  $columnOptions  Map of column name to filter options
-     *
-     * @throws InvalidFilterException If any value is not in the allowed options
-     */
-    public function validateAgainstOptions(array $columnOptions): void
-    {
-        foreach ($this->filters as $filter) {
-            $value = $filter->value;
-            $column = $filter->column;
-
-            if (! is_array($value)) {
-                continue;
-            }
-
-            if (! isset($columnOptions[$column])) {
-                continue;
-            }
-
-            $allowedValues = array_column($columnOptions[$column], 'value');
-
-            foreach ($value as $item) {
-                $itemString = is_string($item) ? $item : json_encode($item);
-                if (! in_array($item, $allowedValues, true)) {
-                    throw InvalidFilterException::invalidValue($column, "Value '{$itemString}' is not in allowed options");
-                }
-            }
-        }
-    }
-
-    /**
      * @return array<int, array{column: string, value: mixed}>
      */
     public function toArray(): array

@@ -3,9 +3,15 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTable;
+use TooInfinity\InertiaDataTables\DataTableRequest;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
+use TooInfinity\InertiaDataTables\Filtering\Filter;
+use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
+use TooInfinity\InertiaDataTables\Searching\SearchCollection;
+use TooInfinity\InertiaDataTables\Sorting\SortCollection;
 use Workbench\App\Models\User;
 
 it('renders invalid request parameters as unprocessable validation errors', function (string $query, string $message): void {
@@ -183,4 +189,58 @@ describe('malformed filter input', function (): void {
         'associative array keys' => 'filters[status][x]=1',
         'exceeds max filter values' => implode('&', array_map(fn (int $i): string => "filters[status][]=value{$i}", range(1, 25))),
     ]);
+});
+
+describe('non-scalar array filter item', function (): void {
+    $message = 'Invalid filter value for column [filter]: "Filter values must be scalar or null"';
+
+    $handle = function (): void {
+        $filters = FilterCollection::make([new Filter('status', ['active', new stdClass])]);
+        // A non-scalar array item (object element) must be rejected as a request error.
+        $filters = $filters->sanitizeValues(500, 20);
+
+        $dataTableRequest = new DataTableRequest(
+            page: 1,
+            perPage: 25,
+            search: '',
+            sorts: new SortCollection,
+            searches: new SearchCollection,
+            filters: $filters,
+        );
+
+        response()->json(
+            DataTable::query(User::query())
+                ->columns([
+                    Column::make('name')->searchable()->sortable(),
+                    Column::make('status')->filterable()->sortable(),
+                ])
+                ->handle($dataTableRequest)
+                ->toArray()
+        );
+    };
+
+    it('returns 422 for JSON requests', function () use ($handle, $message): void {
+        Route::get('/non-scalar-filter-item-json', $handle)->name('test.non-scalar-filter-item-json');
+
+        $response = $this->getJson('/non-scalar-filter-item-json');
+
+        $response->assertUnprocessable();
+        $response->assertJsonPath('message', $message);
+        $response->assertJsonPath('errors.query.0', $message);
+    });
+
+    it('redirects Inertia requests back with validation errors', function () use ($handle, $message): void {
+        Route::get('/non-scalar-filter-item-inertia', $handle)->name('test.non-scalar-filter-item-inertia');
+
+        $response = $this
+            ->withHeaders([
+                'X-Inertia' => 'true',
+                'Referer' => '/users',
+            ])
+            ->get('/non-scalar-filter-item-inertia');
+
+        $response->assertRedirect('/users');
+        $response->assertSessionHasErrors('query');
+        expect(session('errors')->first('query'))->toBe($message);
+    });
 });
