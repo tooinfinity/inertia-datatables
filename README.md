@@ -324,7 +324,7 @@ Column::make('title_length')
     ->value(fn (Post $post): int => strlen($post->title));
 ```
 
-The example uses `LIKE`, which is case-insensitive for ASCII on SQLite and MySQL's default collation, but case-sensitive on PostgreSQL (and SQLite's default `LIKE` is not case-insensitive for all Unicode characters). The package's built-in search selects `ILIKE` on PostgreSQL via `likeOperator()`, so a custom callback that must match that behavior should choose `LIKE` or `ILIKE` based on the underlying connection (for example, by inspecting `$query->getConnection()`).
+The example uses `LIKE`, which is generally case-insensitive for ASCII with SQLite's default behavior and common case-insensitive MySQL collations. Actual behavior depends on the database configuration and collation. PostgreSQL's `LIKE` is case-sensitive; use `ILIKE` when case-insensitive matching is required. The package's built-in search selects `ILIKE` on PostgreSQL via `likeOperator()`, so a custom callback that must match that behavior should choose `LIKE` or `ILIKE` based on the underlying connection (for example, by inspecting `$query->getConnection()`).
 
 ##### Escaping contract for `->searchUsing()`
 
