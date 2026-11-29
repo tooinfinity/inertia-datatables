@@ -316,13 +316,37 @@ should constrain:
 ```php
 Column::make('title_length')
     ->searchable()
-    ->searchUsing(fn (Builder $query, string $term, string $boolean): Builder => $query->where('title', 'like', $term.'%', $boolean))
+    ->searchUsing(fn (Builder $query, string $term, string $boolean): Builder => $query->whereRaw("title LIKE ? ESCAPE '!'", ["%{$term}%"], $boolean))
     ->sortable()
     ->sortUsing(fn (Builder $query, string $direction): Builder => $query->orderByRaw('LENGTH(title) '.$direction))
     ->filterable()
     ->filterUsing(fn (Builder $query, mixed $value): Builder => $query->whereRaw('LENGTH(title) = ?', [(int) $value]))
     ->value(fn (Post $post): int => strlen($post->title));
 ```
+
+The example uses `LIKE`, which is generally case-insensitive for ASCII with SQLite's default behavior and common case-insensitive MySQL collations. Actual behavior depends on the database configuration and collation. PostgreSQL's `LIKE` is case-sensitive; use `ILIKE` when case-insensitive matching is required. The package's built-in search selects `ILIKE` on PostgreSQL via `likeOperator()`, so a custom callback that must match that behavior should choose `LIKE` or `ILIKE` based on the underlying connection (for example, by inspecting `$query->getConnection()`).
+
+##### Escaping contract for `->searchUsing()`
+
+The search callback receives the query builder, the LIKE-normalized search term
+and the boolean operator (`and` or `or`) that has to be applied to the
+constraint. The term is **already escaped once by the package** and must not be
+escaped a second time:
+
+- `!`  becomes `!!`
+- `%`  becomes `!%`
+- `_`  becomes `!_`
+- `\`  becomes `!\`
+
+The package uses `!` as the explicit SQL LIKE escape character, so callbacks
+that build their own `LIKE` conditions must use the same escape character and an
+explicit `ESCAPE '!'` clause (as shown above) to preserve the package's matching
+semantics.
+
+The callback does **not** receive raw request input. It receives the same
+normalized term whether the search is triggered by the global search or by a
+column-specific search, and the same normalized term is passed to callbacks that
+use non-LIKE operations.
 
 - The search callback receives the search term and the boolean operator (`and` or
   `or`) that has to be applied to the constraint
