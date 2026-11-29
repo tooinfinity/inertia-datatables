@@ -3,9 +3,15 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Route;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTable;
+use TooInfinity\InertiaDataTables\DataTableRequest;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
+use TooInfinity\InertiaDataTables\Filtering\Filter;
+use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
+use TooInfinity\InertiaDataTables\Searching\SearchCollection;
+use TooInfinity\InertiaDataTables\Sorting\SortCollection;
 use Workbench\App\Models\User;
 
 it('renders invalid request parameters as unprocessable validation errors', function (string $query, string $message): void {
@@ -108,4 +114,133 @@ it('keeps invalid default sort directions as developer-facing exceptions', funct
     expect(fn (): DataTable => DataTable::query(User::query())
         ->defaultSort('name', 'invalid'))
         ->toThrow(InvalidSortException::class, 'Invalid sort direction [invalid]. Expected "asc" or "desc".');
+});
+
+describe('malformed filter input', function (): void {
+    it('returns 422 for malformed filter values', function (string $query, string $message): void {
+        makeTestRoute('/malformed-filter', [
+            Column::make('name')->searchable()->sortable(),
+            Column::make('status')->filterable()->sortable(),
+        ]);
+
+        $response = $this->getJson('/malformed-filter?'.$query);
+
+        $response->assertUnprocessable();
+        $response->assertJsonPath('message', $message);
+        $response->assertJsonPath('errors.query.0', $message);
+    })->with([
+        'nested array value' => [
+            'filters[status][0][x]=1',
+            'Invalid filter value for column [filter]: "Nested arrays are not allowed"',
+        ],
+        'associative array keys' => [
+            'filters[status][x]=1',
+            'Invalid filter value for column [filter]: "Nested arrays are not allowed"',
+        ],
+        'exceeds max filter values' => [
+            implode('&', array_map(fn (int $i): string => "filters[status][]=value{$i}", range(1, 25))),
+            'Invalid filter value for column [filter]: "Filter value array exceeds maximum of 20 items"',
+        ],
+    ]);
+
+    it('redirects Inertia requests back with validation errors for malformed filters', function (string $query, string $message): void {
+        makeTestRoute('/inertia-malformed-filter', [
+            Column::make('name')->searchable()->sortable(),
+            Column::make('status')->filterable()->sortable(),
+        ]);
+
+        $response = $this
+            ->withHeaders([
+                'X-Inertia' => 'true',
+                'Referer' => '/users',
+            ])
+            ->get('/inertia-malformed-filter?'.$query);
+
+        $response->assertRedirect('/users');
+        $response->assertSessionHasErrors('query');
+        expect(session('errors')->first('query'))->toBe($message);
+    })->with([
+        'nested array value' => [
+            'filters[status][0][x]=1',
+            'Invalid filter value for column [filter]: "Nested arrays are not allowed"',
+        ],
+        'associative array keys' => [
+            'filters[status][x]=1',
+            'Invalid filter value for column [filter]: "Nested arrays are not allowed"',
+        ],
+        'exceeds max filter values' => [
+            implode('&', array_map(fn (int $i): string => "filters[status][]=value{$i}", range(1, 25))),
+            'Invalid filter value for column [filter]: "Filter value array exceeds maximum of 20 items"',
+        ],
+    ]);
+
+    it('returns 500 for malformed filters when exception handling is disabled', function (string $query): void {
+        config()->set('inertia-datatables.handle_exceptions', false);
+
+        makeTestRoute('/malformed-filter-disabled', [
+            Column::make('name')->searchable()->sortable(),
+            Column::make('status')->filterable()->sortable(),
+        ]);
+
+        $this->getJson('/malformed-filter-disabled?'.$query)
+            ->assertStatus(500);
+    })->with([
+        'nested array value' => 'filters[status][0][x]=1',
+        'associative array keys' => 'filters[status][x]=1',
+        'exceeds max filter values' => implode('&', array_map(fn (int $i): string => "filters[status][]=value{$i}", range(1, 25))),
+    ]);
+});
+
+describe('non-scalar array filter item', function (): void {
+    $message = 'Invalid filter value for column [filter]: "Filter values must be scalar or null"';
+
+    $handle = function (): void {
+        $filters = FilterCollection::make([new Filter('status', ['active', new stdClass])]);
+        // A non-scalar array item (object element) must be rejected as a request error.
+        $filters = $filters->sanitizeValues(500, 20);
+
+        $dataTableRequest = new DataTableRequest(
+            page: 1,
+            perPage: 25,
+            search: '',
+            sorts: new SortCollection,
+            searches: new SearchCollection,
+            filters: $filters,
+        );
+
+        response()->json(
+            DataTable::query(User::query())
+                ->columns([
+                    Column::make('name')->searchable()->sortable(),
+                    Column::make('status')->filterable()->sortable(),
+                ])
+                ->handle($dataTableRequest)
+                ->toArray()
+        );
+    };
+
+    it('returns 422 for JSON requests', function () use ($handle, $message): void {
+        Route::get('/non-scalar-filter-item-json', $handle)->name('test.non-scalar-filter-item-json');
+
+        $response = $this->getJson('/non-scalar-filter-item-json');
+
+        $response->assertUnprocessable();
+        $response->assertJsonPath('message', $message);
+        $response->assertJsonPath('errors.query.0', $message);
+    });
+
+    it('redirects Inertia requests back with validation errors', function () use ($handle, $message): void {
+        Route::get('/non-scalar-filter-item-inertia', $handle)->name('test.non-scalar-filter-item-inertia');
+
+        $response = $this
+            ->withHeaders([
+                'X-Inertia' => 'true',
+                'Referer' => '/users',
+            ])
+            ->get('/non-scalar-filter-item-inertia');
+
+        $response->assertRedirect('/users');
+        $response->assertSessionHasErrors('query');
+        expect(session('errors')->first('query'))->toBe($message);
+    });
 });

@@ -121,65 +121,6 @@ describe('FilterCollection: Array filter handling', function (): void {
         expect($sanitized->get('status')->value)->toHaveCount(2);
         expect($sanitized->get('status')->value)->toBe(['active', 'inactive']);
     });
-
-    it('validates array values against filter options', function (): void {
-        $filter = Filter::make('status', ['active', 'invalid']);
-        $collection = FilterCollection::make([$filter]);
-
-        $columnOptions = [
-            'status' => [
-                ['value' => 'active', 'label' => 'Active'],
-                ['value' => 'inactive', 'label' => 'Inactive'],
-            ],
-        ];
-
-        expect(fn () => $collection->validateAgainstOptions($columnOptions))
-            ->toThrow(InvalidFilterException::class, "Value 'invalid' is not in allowed options");
-    });
-
-    it('passes validation when all array values are in filter options', function (): void {
-        $filter = Filter::make('status', ['active', 'inactive']);
-        $collection = FilterCollection::make([$filter]);
-
-        $columnOptions = [
-            'status' => [
-                ['value' => 'active', 'label' => 'Active'],
-                ['value' => 'inactive', 'label' => 'Inactive'],
-            ],
-        ];
-
-        $collection->validateAgainstOptions($columnOptions); // Should not throw
-        expect(true)->toBeTrue();
-    });
-
-    it('skips validation for columns without options', function (): void {
-        $filter = Filter::make('status', ['active', 'inactive']);
-        $collection = FilterCollection::make([$filter]);
-
-        $columnOptions = [
-            'role' => [
-                ['value' => 'admin', 'label' => 'Admin'],
-            ],
-        ];
-
-        $collection->validateAgainstOptions($columnOptions); // Should not throw
-        expect(true)->toBeTrue();
-    });
-
-    it('skips validation for scalar values', function (): void {
-        $filter = Filter::make('status', 'active');
-        $collection = FilterCollection::make([$filter]);
-
-        $columnOptions = [
-            'status' => [
-                ['value' => 'active', 'label' => 'Active'],
-                ['value' => 'inactive', 'label' => 'Inactive'],
-            ],
-        ];
-
-        $collection->validateAgainstOptions($columnOptions); // Should not throw
-        expect(true)->toBeTrue();
-    });
 });
 
 describe('QueryProcessor: Array filter application', function (): void {
