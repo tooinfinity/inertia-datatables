@@ -62,8 +62,6 @@ Generated artifacts (`public/r/`) are produced by `npm run registry:validate` an
 
 ## Changelog Maintenance
 
-## Changelog Maintenance
-
 `CHANGELOG.md` is updated automatically by `.github/workflows/update-changelog.yml` (using `stefanzweifel/changelog-updater-action@v1`) whenever a GitHub Release is published.
 
 ### Requirements

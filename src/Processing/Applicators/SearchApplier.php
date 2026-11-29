@@ -80,6 +80,9 @@ final readonly class SearchApplier
      * @template TModel of Model
      *
      * @param  EloquentBuilder<TModel>|QueryBuilder  $query
+     * @param  string  $term  The LIKE-normalized search term. LIKE metacharacters
+     *                        have already been escaped once with the `!` escape
+     *                        character by escapeLikeValue(); do not escape again.
      * @param  'and'|'or'  $boolean
      */
     public function applySearchToColumn(
@@ -158,6 +161,22 @@ final readonly class SearchApplier
             : 'like';
     }
 
+    /**
+     * Escape a user-supplied search term for literal LIKE matching.
+     *
+     * LIKE metacharacters are escaped once using `!` as the explicit SQL LIKE
+     * escape character:
+     *
+     *  - `!`  becomes `!!`
+     *  - `%`  becomes `!%`
+     *  - `_`  becomes `!_`
+     *  - `\`  becomes `!\`
+     *
+     * The normalized value is what custom searchUsing() callbacks receive, so
+     * they must not escape it a second time. Callbacks that build their own
+     * LIKE conditions must use the same `!` escape character and an explicit
+     * `ESCAPE '!'` clause.
+     */
     public function escapeLikeValue(string $value, bool $allowWildcards = false): string
     {
         $value = str_replace(

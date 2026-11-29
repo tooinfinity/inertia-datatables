@@ -62,6 +62,8 @@ Prepare a safe, manually controlled package release checklist and implementation
 ## Anti-Patterns
 
 - Creating tags, pushing branches, or publishing releases without explicit approval.
-- Skipping `composer test` or registry checks before a release recommendation.
+- Skipping `composer test` or registry validation before recommending a release.
 - Formatting release notes without commit SHAs or issue links as required by the changelog convention.
-- Changing release workflows without checking the supported matrix in `.github/workflows/tests.yml`.
+- Introducing automated version bumping, release PR bots, or CI-coupled publishing.
+- Editing `CHANGELOG.md` version headings manually to duplicate what `update-changelog.yml` will insert on release.
+- Changing release workflows without checking `.github/workflows/tests.yml` and `.github/workflows/release-verification.yml`.
