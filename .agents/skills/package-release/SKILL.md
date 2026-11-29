@@ -40,7 +40,7 @@ Prepare a safe, manually controlled package release checklist and implementation
    - The maintainer creates and publishes a GitHub Release on `main` with the target tag (for example `v0.3.0`), release name, and prepared release notes.
 5. **Automated changelog update (`.github/workflows/update-changelog.yml`):**
    - Publishing the release (`release: types: [released]`) triggers `.github/workflows/update-changelog.yml`.
-   - The workflow checks out `main`, runs `stefanzweifel/changelog-updater-action@v1` using the published release name (`latest-version`) and release body (`release-notes`), and commits only `CHANGELOG.md` back to `main` with commit message `Update CHANGELOG`.
+   - The workflow checks out `main` (with full history), clears entries under `## [Unreleased]` whose commits are ancestors of the release tag (preserving any post-release entries) and updates its compare link, runs `stefanzweifel/changelog-updater-action@v1` using the published release name (`latest-version`) and release body (`release-notes`), and commits only `CHANGELOG.md` back to `main` with commit message `Update CHANGELOG`.
 6. **Verify the release and changelog update:**
    - Confirm the `Update Changelog` GitHub Actions run succeeded and committed `CHANGELOG.md` to `main`.
    - Confirm `.github/workflows/release-verification.yml` succeeded (verifies the published tag, Packagist indexing, and `raw.githubusercontent.com/.../<tag>/public/r/` shadcn registry artifacts).

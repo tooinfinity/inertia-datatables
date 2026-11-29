@@ -22,6 +22,76 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          fetch-depth: 0
+
+      - name: Clear released entries from Unreleased
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+          GITHUB_REPOSITORY: ${{ github.repository }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const { execFileSync } = require('node:child_process');
+
+          const path = 'CHANGELOG.md';
+          const content = fs.readFileSync(path, 'utf8');
+          const lines = content.split('\n');
+
+          const releaseTag = process.env.RELEASE_TAG;
+          const repo = process.env.GITHUB_REPOSITORY;
+
+          const unreleasedIdx = lines.findIndex((line) => /^## \[?Unreleased\]?/i.test(line));
+          if (unreleasedIdx === -1) {
+            process.exit(0);
+          }
+
+          let nextSectionIdx = lines.findIndex(
+            (line, idx) => idx > unreleasedIdx && /^## /.test(line)
+          );
+          if (nextSectionIdx === -1) {
+            nextSectionIdx = lines.length;
+          }
+
+          const isReleasedCommit = (sha) => {
+            try {
+              execFileSync(
+                'git',
+                ['merge-base', '--is-ancestor', sha, `refs/tags/${releaseTag}^{commit}`],
+                { stdio: 'ignore' }
+              );
+              return true;
+            } catch {
+              return false;
+            }
+          };
+
+          const remainingEntries = [];
+          for (let i = unreleasedIdx + 1; i < nextSectionIdx; i++) {
+            const line = lines[i];
+            if (line.trim() === '' || /^### /.test(line)) {
+              continue;
+            }
+
+            const match = line.match(/\/commit\/([0-9a-f]{7,40})\b/i);
+            if (match && !isReleasedCommit(match[1])) {
+              remainingEntries.push(line);
+            }
+          }
+
+          const newHeading = `## [Unreleased](https://github.com/${repo}/compare/${releaseTag}...HEAD)`;
+          const replacement =
+            remainingEntries.length > 0
+              ? [newHeading, '', ...remainingEntries, '']
+              : [newHeading, ''];
+
+          const updated = [
+            ...lines.slice(0, unreleasedIdx),
+            ...replacement,
+            ...lines.slice(nextSectionIdx),
+          ].join('\n');
+
+          fs.writeFileSync(path, updated, 'utf8');
+          NODE
 
       - name: Update Changelog
         uses: stefanzweifel/changelog-updater-action@v1
