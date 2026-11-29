@@ -68,12 +68,16 @@ Generated artifacts (`public/r/`) are produced by `npm run registry:validate` an
 
 1. Use Conventional Commits for PR titles and commit messages. The repository's PR-title workflow enforces the configured conventional format.
 2. Describe user-visible changes clearly in commit subjects, PR descriptions, and release notes. Include breaking-change details using the Conventional Commits `!` marker or a `BREAKING CHANGE:` footer.
-3. Do not manually create release PRs, bump versions, or duplicate released `CHANGELOG.md` sections in ordinary implementation PRs.
-4. Update manually maintained documentation only when it is not release-note content.
+3. Every changelog entry in the release notes must preserve the established format:
+   ```markdown
+   - <commit subject> ([#<issue-number>](https://github.com/tooinfinity/inertia-datatables/issues/<issue-number>)) ([<short-sha>](https://github.com/tooinfinity/inertia-datatables/commit/<full-sha>))
+   ```
+4. Do not manually create release PRs, bump versions in files, or duplicate released `CHANGELOG.md` sections in ordinary implementation PRs.
+5. Update manually maintained documentation only when it is not release-note content.
 
 ### Definition of Done
 
-Implementation PRs must have accurate Conventional Commit titles. Releases are published manually by the maintainer via GitHub Releases, which triggers `.github/workflows/update-changelog.yml` to update `CHANGELOG.md` on `main`.
+Implementation PRs must have accurate Conventional Commit titles. Releases are created and published manually by the maintainer via GitHub Releases on `main`, which triggers `.github/workflows/update-changelog.yml` to automatically update `CHANGELOG.md` on `main`.
 
 ## Release strategy (source of truth)
 
