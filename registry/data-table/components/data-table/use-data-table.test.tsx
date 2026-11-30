@@ -1,7 +1,8 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { act, render } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import { useDataTable } from './use-data-table';
+import { DataTableToolbar } from './data-table-toolbar';
 
 vi.mock('@inertiajs/react', () => ({
     router: {
@@ -52,6 +53,104 @@ vi.mock('@tanstack/react-table', () => ({
         };
     },
 }));
+
+// Local test-only mock of the dropdown-menu shim. The real shim's
+// DropdownMenuTrigger does not toggle `open`, so the menu would never render
+// its radio items without this mock. Mirrors the approach in
+// data-table.test.tsx: clicking the trigger toggles the controlled `open`
+// state, and radio items derive `aria-checked` from the shared group value.
+vi.mock('@/components/ui/dropdown-menu', () => {
+    const DropdownMenuContext = React.createContext<{
+        open: boolean;
+        onOpenChange: ((open: boolean) => void) | undefined;
+    }>({ open: false, onOpenChange: undefined });
+
+    const DropdownMenuRadioGroupContext = React.createContext<{
+        value: string | undefined;
+        onValueChange: ((value: string) => void) | undefined;
+    }>({ value: undefined, onValueChange: undefined });
+
+    return {
+        DropdownMenu: ({ children, open, onOpenChange, ...props }: Record<string, unknown>) => (
+            <DropdownMenuContext.Provider value={{ open: open ?? false, onOpenChange }}>
+                <div data-open={open} {...props}>{children}</div>
+            </DropdownMenuContext.Provider>
+        ),
+        DropdownMenuTrigger: ({ children, asChild, ...props }: Record<string, unknown>) => {
+            const ctx = React.useContext(DropdownMenuContext);
+            const handleClick = () => {
+                if (ctx.onOpenChange) {
+                    ctx.onOpenChange(!ctx.open);
+                }
+            };
+            if (asChild && React.isValidElement(children)) {
+                const child = children as React.ReactElement;
+                return React.cloneElement(child, {
+                    onClick: (event: React.MouseEvent) => {
+                        child.props.onClick?.(event);
+                        handleClick();
+                    },
+                });
+            }
+            return <div {...props} onClick={handleClick}>{children}</div>;
+        },
+        DropdownMenuContent: ({ children, ...props }: Record<string, unknown>) => (
+            <div {...props}>{children}</div>
+        ),
+        DropdownMenuSeparator: ({ ...props }: Record<string, unknown>) => <div {...props} />,
+        DropdownMenuItem: ({ children, onSelect, ...props }: Record<string, unknown>) => (
+            <div
+                {...props}
+                role="menuitem"
+                onClick={(event: React.MouseEvent) => {
+                    props.onClick?.(event);
+                    onSelect?.(new Event('select', { bubbles: true, cancelable: false }));
+                }}
+            >
+                {children}
+            </div>
+        ),
+        DropdownMenuLabel: ({ children, ...props }: Record<string, unknown>) => (
+            <div {...props}>{children}</div>
+        ),
+        DropdownMenuCheckboxItem: ({ children, checked = false, onCheckedChange, ...props }: Record<string, unknown>) => (
+            <div
+                {...props}
+                role="menuitemcheckbox"
+                aria-checked={checked}
+                onClick={(event: React.MouseEvent) => {
+                    props.onClick?.(event);
+                    onCheckedChange?.(!checked);
+                }}
+            >
+                {children}
+            </div>
+        ),
+        DropdownMenuRadioGroup: ({ children, value, onValueChange, ...props }: Record<string, unknown>) => (
+            <DropdownMenuRadioGroupContext.Provider value={{ value, onValueChange }}>
+                <div {...props} role="group" aria-orientation="vertical">{children}</div>
+            </DropdownMenuRadioGroupContext.Provider>
+        ),
+        DropdownMenuRadioItem: ({ children, value, onCheckedChange, ...props }: Record<string, unknown>) => {
+            const ctx = React.useContext(DropdownMenuRadioGroupContext);
+            const checked = ctx.value === value;
+            return (
+                <div
+                    {...props}
+                    role="menuitemradio"
+                    aria-checked={checked}
+                    onClick={(event: React.MouseEvent) => {
+                        props.onClick?.(event);
+                        onCheckedChange?.(!checked);
+                        ctx.onValueChange?.(value);
+                    }}
+                >
+                    {children}
+                </div>
+            );
+        },
+    };
+});
 
 Object.defineProperty(global, 'location', {
     value: {
@@ -1481,6 +1580,75 @@ describe('useDataTable', () => {
         rerender(<TestWrapper data={updatedData} />);
 
         expect(capturedResult!.state.filters).toEqual({ is_admin: false });
+    });
+
+    it('renders Yes/No selection from restored filter and keeps it after server response', () => {
+        const initialData = createMockData({
+            columns: [
+                { name: 'is_admin', label: 'Is Admin', sortable: true, searchable: false, filterable: true, filter_type: 'boolean', filter_options: [], hidden: false },
+            ],
+            query: {
+                page: 1,
+                per_page: 25,
+                search: '',
+                sort: [],
+                searches: [],
+                filters: [{ column: 'is_admin', value: 'true' }],
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        // Mock table supplying column metadata to the toolbar; the hook drives
+        // the filter state that the toolbar renders.
+        const table = {
+            getAllLeafColumns: () => [
+                {
+                    id: 'is_admin',
+                    columnDef: {
+                        meta: { filter_type: 'boolean', filterable: true, searchable: false },
+                        header: 'Is Admin',
+                    },
+                    getIsVisible: () => true,
+                    toggleVisibility: () => {},
+                },
+            ],
+        };
+        const TestWrapper = ({ data }: { data: typeof initialData }) => {
+            const result = useDataTable({ data });
+            capturedResult = result;
+            return (
+                <DataTableToolbar
+                    table={table as unknown as ReturnType<typeof useDataTable>['table']}
+                    search={result.state.search}
+                    onSearchChange={result.handleSearchChange}
+                    filters={result.state.filters}
+                    onFilterChange={result.handleFilterChange}
+                />
+            );
+        };
+        const { rerender } = render(<TestWrapper data={initialData} />);
+
+        // Restored from the server response: hook state drives the toolbar chip.
+        expect(capturedResult!.state.filters).toEqual({ is_admin: 'true' });
+
+        // Open the filter menu and verify the Yes radio is checked.
+        fireEvent.click(screen.getByRole('button', { name: /^Is Admin/ }));
+        expect(screen.getByRole('menuitemradio', { name: 'Yes' })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('menuitemradio', { name: 'No' })).toHaveAttribute('aria-checked', 'false');
+
+        // Simulate a server response toggling the boolean filter to "false".
+        const updatedData = {
+            ...initialData,
+            query: {
+                ...initialData.query,
+                filters: [{ column: 'is_admin', value: 'false' }],
+            },
+        };
+        rerender(<TestWrapper data={updatedData} />);
+
+        expect(capturedResult!.state.filters).toEqual({ is_admin: 'false' });
+        expect(screen.getByRole('menuitemradio', { name: 'No' })).toHaveAttribute('aria-checked', 'true');
+        expect(screen.getByRole('menuitemradio', { name: 'Yes' })).toHaveAttribute('aria-checked', 'false');
     });
 
     it('unrelated render does not erase active filter', () => {
