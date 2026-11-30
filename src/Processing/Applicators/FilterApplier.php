@@ -58,6 +58,13 @@ final readonly class FilterApplier
             return;
         }
 
+        // multi_select: an empty selection adds no constraint. Handle here so
+        // relation-backed columns do not still emit a has() existence
+        // constraint for an empty selection.
+        if ($column->filterType === 'multi_select' && $value === []) {
+            return;
+        }
+
         if ($column->relation !== null) {
             $this->applyRelationFilter($query, $column, $value);
 
@@ -114,7 +121,22 @@ final readonly class FilterApplier
             }
 
             // Normalize duplicate values without changing filtering semantics.
-            $value = array_values(array_unique($value));
+            // Use strict comparison so distinct values such as null and an
+            // empty string are preserved while repeated identical values collapse.
+            $deduplicated = [];
+            foreach ($value as $item) {
+                $isDuplicate = false;
+                foreach ($deduplicated as $existing) {
+                    if ($existing === $item) {
+                        $isDuplicate = true;
+                        break;
+                    }
+                }
+                if (! $isDuplicate) {
+                    $deduplicated[] = $item;
+                }
+            }
+            $value = $deduplicated;
 
             // Empty selection means no active filter.
             if ($value === []) {

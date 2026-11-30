@@ -541,10 +541,10 @@ but they differ in how many values can be active at once:
 
 | | `select` | `multi_select` |
 |---|---|---|
-| Values | Exactly one | Zero, one, or many |
+| Values | One (normal UI flow) | Zero, one, or many |
 | SQL constraint | `WHERE column = ?` | `WHERE column IN (?, ?, ...)` |
 | Empty selection | No active filter | No active filter |
-| Query string | `filters[status]=active` | `filters[status][]=draft&filters[status][]=published` |
+| Query string | `filters[status]=active` (arrays also supported) | `filters[status][]=draft&filters[status][]=published` |
 
 Use `select` when only one option should apply. Use `multi_select` when the
 user should be able to combine several configured options. Selecting an option

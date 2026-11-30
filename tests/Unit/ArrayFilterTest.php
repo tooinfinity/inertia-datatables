@@ -13,6 +13,7 @@ use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
 use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
 use TooInfinity\InertiaDataTables\Searching\SearchCollection;
 use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use Workbench\App\Models\Post;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {
@@ -31,6 +32,7 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     Schema::dropIfExists('users');
+    Schema::dropIfExists('posts');
 });
 
 describe('FilterCollection: Array filter handling', function (): void {
@@ -389,5 +391,67 @@ describe('QueryProcessor: multi_select filter application', function (): void {
         $result = $processor->process(User::query(), $request);
 
         expect($result->paginator->total())->toBe(2); // John, Alice
+    });
+});
+
+describe('QueryProcessor: multi_select relation filter', function (): void {
+    beforeEach(function (): void {
+        Schema::create('posts', function ($table): void {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->string('title');
+            $table->text('body');
+            $table->string('status')->default('draft');
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        $activeUser = createUser(['name' => 'Active', 'email' => 'active@example.com', 'status' => 'active', 'is_admin' => true]);
+        $inactiveUser = createUser(['name' => 'Inactive', 'email' => 'inactive@example.com', 'status' => 'inactive', 'is_admin' => false]);
+
+        Post::create(['user_id' => $activeUser->id, 'title' => 'a', 'body' => 'b', 'status' => 'published']);
+        Post::create(['user_id' => $inactiveUser->id, 'title' => 'c', 'body' => 'b', 'status' => 'draft']);
+        Post::create(['user_id' => $activeUser->id, 'title' => 'e', 'body' => 'b', 'status' => 'archived']);
+    });
+
+    $columns = [
+        Column::make('user_status')->filterable()->filterType('multi_select')->filterOptions([
+            ['value' => 'active', 'label' => 'Active'],
+            ['value' => 'inactive', 'label' => 'Inactive'],
+        ])->relation('user', 'status'),
+    ];
+
+    $processor = new QueryProcessor($columns);
+
+    it('applies no constraint for an empty multi_select selection on a relation column', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('user_status', [])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(Post::query(), $request);
+
+        // Empty selection adds no has() constraint: all three posts returned.
+        expect($result->paginator->total())->toBe(3);
+    });
+
+    it('applies a whereIn constraint for a non-empty multi_select selection on a relation column', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('user_status', ['active', 'inactive'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(Post::query(), $request);
+
+        // All posts belong to either the active or inactive user.
+        expect($result->paginator->total())->toBe(3);
+    });
+
+    it('excludes posts whose related user is outside the multi_select selection', function () use ($processor): void {
+        createUser(['name' => 'Archived', 'email' => 'archived@example.com', 'status' => 'archived', 'is_admin' => false]);
+        Post::create(['user_id' => User::where('name', 'Archived')->first()->id, 'title' => 'x', 'body' => 'b', 'status' => 'draft']);
+
+        $filters = new FilterCollection([new Filter('user_status', ['active'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(Post::query(), $request);
+
+        expect($result->paginator->total())->toBe(2);
     });
 });

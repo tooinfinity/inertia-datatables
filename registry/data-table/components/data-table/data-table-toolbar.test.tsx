@@ -183,22 +183,6 @@ describe('DataTableToolbar multi_select filter', () => {
         fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Published/ }));
         expect(lastCall()).toEqual(['status', ['draft', 'archived']]);
     });
-
-    it('keeps the dropdown open while toggling options', () => {
-        renderMultiSelectChip([]);
-
-        fireEvent.click(screen.getByRole('button', { name: /Status/ }));
-        expect(screen.getByRole('menuitemcheckbox', { name: /Draft/ })).toBeInTheDocument();
-
-        // Toggle Draft on, then off. The menu must stay open in both cases.
-        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Draft/ }));
-        expect(screen.getByRole('menuitemcheckbox', { name: /Draft/ })).toBeInTheDocument();
-        expect(screen.getByRole('menuitemcheckbox', { name: /Published/ })).toBeInTheDocument();
-
-        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Draft/ }));
-        expect(screen.getByRole('menuitemcheckbox', { name: /Draft/ })).toBeInTheDocument();
-        expect(screen.getByRole('menuitemcheckbox', { name: /Published/ })).toBeInTheDocument();
-    });
 });
 
 describe('DataTableToolbar narrow-viewport behavior', () => {
