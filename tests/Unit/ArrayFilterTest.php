@@ -394,6 +394,54 @@ describe('QueryProcessor: multi_select filter application', function (): void {
 
         expect($result->paginator->total())->toBe(2); // John, Alice
     });
+
+    it('rejects non-empty multi_select values when no options are configured', function (): void {
+        $columnsWithoutOptions = [
+            Column::make('status')->filterable()->filterType('multi_select'),
+        ];
+        $noOptionsProcessor = new QueryProcessor($columnsWithoutOptions);
+
+        $filters = new FilterCollection([new Filter('status', ['active'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $noOptionsProcessor->process(User::query(), $request))
+            ->toThrow(InvalidFilterException::class, 'No filter options configured for multi_select filter');
+    });
+
+    it('preserves empty multi_select selection when no options are configured', function (): void {
+        $columnsWithoutOptions = [
+            Column::make('status')->filterable()->filterType('multi_select'),
+        ];
+        $noOptionsProcessor = new QueryProcessor($columnsWithoutOptions);
+
+        $filters = new FilterCollection([new Filter('status', [])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $noOptionsProcessor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(4);
+    });
+
+    it('allows custom filterUsing callbacks on multi_select without configured options', function (): void {
+        $columnsWithCustomFilter = [
+            Column::make('status')
+                ->filterable()
+                ->filterType('multi_select')
+                ->filterUsing(function ($query, $value): void {
+                    if (is_array($value) && $value !== []) {
+                        $query->whereIn('status', $value);
+                    }
+                }),
+        ];
+        $customProcessor = new QueryProcessor($columnsWithCustomFilter);
+
+        $filters = new FilterCollection([new Filter('status', ['active', 'pending'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $customProcessor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(3); // John, Bob, Alice
+    });
 });
 
 describe('QueryProcessor: multi_select relation filter', function (): void {

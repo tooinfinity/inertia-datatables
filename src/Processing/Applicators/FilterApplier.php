@@ -92,6 +92,11 @@ final readonly class FilterApplier
                 throw InvalidFilterException::invalidValue($column->name, $value)->forRequest();
             }
 
+            // Empty selection means no active filter.
+            if ($value === []) {
+                return;
+            }
+
             // Reject nested arrays and non-scalar values before option
             // validation, reusing the same rejection reasons as sanitization.
             foreach ($value as $item) {
@@ -103,22 +108,24 @@ final readonly class FilterApplier
                 }
             }
 
-            // Validate every submitted value against the configured options.
-            if ($column->filterOptions !== []) {
-                $canonicalValues = [];
-                foreach ($value as $item) {
-                    $canonical = $this->resolveSelectValue($item, $column->filterOptions);
-                    if ($canonical === null) {
-                        $itemString = is_string($item) ? $item : json_encode($item);
-                        throw InvalidFilterException::invalidValue($column->name, "Value '{$itemString}' is not in allowed options")->forRequest();
-                    }
-                    if (! is_scalar($canonical)) {
-                        throw InvalidFilterException::invalidValue($column->name, json_encode($canonical))->forRequest();
-                    }
-                    $canonicalValues[] = $canonical;
-                }
-                $value = $canonicalValues;
+            if ($column->filterOptions === []) {
+                throw InvalidFilterException::invalidValue($column->name, 'No filter options configured for multi_select filter')->forRequest();
             }
+
+            // Validate every submitted value against the configured options.
+            $canonicalValues = [];
+            foreach ($value as $item) {
+                $canonical = $this->resolveSelectValue($item, $column->filterOptions);
+                if ($canonical === null) {
+                    $itemString = is_string($item) ? $item : json_encode($item);
+                    throw InvalidFilterException::invalidValue($column->name, "Value '{$itemString}' is not in allowed options")->forRequest();
+                }
+                if (! is_scalar($canonical)) {
+                    throw InvalidFilterException::invalidValue($column->name, json_encode($canonical))->forRequest();
+                }
+                $canonicalValues[] = $canonical;
+            }
+            $value = $canonicalValues;
 
             // Normalize duplicate values without changing filtering semantics.
             // Use strict comparison so distinct values such as null and an
@@ -137,11 +144,6 @@ final readonly class FilterApplier
                 }
             }
             $value = $deduplicated;
-
-            // Empty selection means no active filter.
-            if ($value === []) {
-                return;
-            }
 
             $query->whereIn($target, $value);
 
