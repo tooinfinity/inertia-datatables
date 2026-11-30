@@ -1356,6 +1356,133 @@ describe('useDataTable', () => {
         expect(capturedResult!.state.filters).toEqual({ is_admin: true });
     });
 
+    it('restores boolean filter with string "true" from server query', () => {
+        const initialData = createMockData({
+            columns: [
+                { name: 'is_admin', label: 'Is Admin', sortable: true, searchable: false, filterable: true, filter_type: 'boolean', filter_options: [], hidden: false },
+            ],
+            query: {
+                page: 1,
+                per_page: 25,
+                search: '',
+                sort: [],
+                searches: [],
+                filters: [{ column: 'is_admin', value: 'true' }],
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            const result = useDataTable({ data: initialData });
+            capturedResult = result;
+            return null;
+        };
+        render(<TestWrapper />);
+
+        expect(capturedResult!.state.filters).toEqual({ is_admin: 'true' });
+    });
+
+    it('restores boolean filter with string "false" from server query', () => {
+        const initialData = createMockData({
+            columns: [
+                { name: 'is_admin', label: 'Is Admin', sortable: true, searchable: false, filterable: true, filter_type: 'boolean', filter_options: [], hidden: false },
+            ],
+            query: {
+                page: 1,
+                per_page: 25,
+                search: '',
+                sort: [],
+                searches: [],
+                filters: [{ column: 'is_admin', value: 'false' }],
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            const result = useDataTable({ data: initialData });
+            capturedResult = result;
+            return null;
+        };
+        render(<TestWrapper />);
+
+        expect(capturedResult!.state.filters).toEqual({ is_admin: 'false' });
+    });
+
+    it('keeps boolean filter selection after server-response synchronization', () => {
+        const initialData = createMockData({
+            columns: [
+                { name: 'is_admin', label: 'Is Admin', sortable: true, searchable: false, filterable: true, filter_type: 'boolean', filter_options: [], hidden: false },
+            ],
+            query: {
+                page: 1,
+                per_page: 25,
+                search: '',
+                sort: [],
+                searches: [],
+                filters: [{ column: 'is_admin', value: 'true' }],
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = ({ data }: { data: typeof initialData }) => {
+            const result = useDataTable({ data });
+            capturedResult = result;
+            return null;
+        };
+        const { rerender } = render(<TestWrapper data={initialData} />);
+
+        expect(capturedResult!.state.filters).toEqual({ is_admin: 'true' });
+
+        // Simulate a server response that toggles the boolean filter to "false".
+        const updatedData = {
+            ...initialData,
+            query: {
+                ...initialData.query,
+                filters: [{ column: 'is_admin', value: 'false' }],
+            },
+        };
+        rerender(<TestWrapper data={updatedData} />);
+
+        expect(capturedResult!.state.filters).toEqual({ is_admin: 'false' });
+    });
+
+    it('preserves existing boolean-valued behavior after server response', () => {
+        const initialData = createMockData({
+            columns: [
+                { name: 'is_admin', label: 'Is Admin', sortable: true, searchable: false, filterable: true, filter_type: 'boolean', filter_options: [], hidden: false },
+            ],
+            query: {
+                page: 1,
+                per_page: 25,
+                search: '',
+                sort: [],
+                searches: [],
+                filters: [{ column: 'is_admin', value: true }],
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = ({ data }: { data: typeof initialData }) => {
+            const result = useDataTable({ data });
+            capturedResult = result;
+            return null;
+        };
+        const { rerender } = render(<TestWrapper data={initialData} />);
+
+        expect(capturedResult!.state.filters).toEqual({ is_admin: true });
+
+        const updatedData = {
+            ...initialData,
+            query: {
+                ...initialData.query,
+                filters: [{ column: 'is_admin', value: false }],
+            },
+        };
+        rerender(<TestWrapper data={updatedData} />);
+
+        expect(capturedResult!.state.filters).toEqual({ is_admin: false });
+    });
+
     it('unrelated render does not erase active filter', () => {
         const initialData = createMockData({
             columns: [
