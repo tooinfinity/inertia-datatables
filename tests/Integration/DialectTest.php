@@ -173,12 +173,17 @@ describe('Dialect: searching non-text columns', function (): void {
     });
 
     it('matches a timestamp column by its text representation', function (): void {
-        createUser(['name' => 'First']);
-        createUser(['name' => 'Second']);
+        $first = createUser(['name' => 'First']);
+        $second = createUser(['name' => 'Second']);
+
+        DB::table('users')->where('id', $first->id)
+            ->update(['created_at' => '2024-01-15 10:00:00']);
+        DB::table('users')->where('id', $second->id)
+            ->update(['created_at' => '2024-06-20 14:30:00']);
 
         $result = DataTable::query(User::query())
             ->columns([Column::make('created_at')->searchable()])
-            ->handle(requestFor('202'));
+            ->handle(requestFor('2024'));
 
         expect($result->paginator->total())->toBe(2);
     });
@@ -220,15 +225,20 @@ describe('Dialect: searching non-text columns', function (): void {
     });
 
     it('matches a per-column search on a timestamp column', function (): void {
-        createUser(['name' => 'First']);
-        createUser(['name' => 'Second']);
+        $first = createUser(['name' => 'First']);
+        $second = createUser(['name' => 'Second']);
+
+        DB::table('users')->where('id', $first->id)
+            ->update(['created_at' => '2024-01-15 10:00:00']);
+        DB::table('users')->where('id', $second->id)
+            ->update(['created_at' => '2024-06-20 14:30:00']);
 
         $request = new DataTableRequest(
             1,
             25,
             '',
             new SortCollection,
-            new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('created_at', '202')]),
+            new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('created_at', '2024')]),
             new FilterCollection,
         );
 
@@ -275,8 +285,13 @@ describe('Dialect: wildcard filtering on non-text columns', function (): void {
     });
 
     it('matches a wildcard filter on a timestamp column', function (): void {
-        createUser(['name' => 'First']);
-        createUser(['name' => 'Second']);
+        $first = createUser(['name' => 'First']);
+        $second = createUser(['name' => 'Second']);
+
+        DB::table('users')->where('id', $first->id)
+            ->update(['created_at' => '2024-01-15 10:00:00']);
+        DB::table('users')->where('id', $second->id)
+            ->update(['created_at' => '2024-06-20 14:30:00']);
 
         $request = new DataTableRequest(
             1,
@@ -284,7 +299,7 @@ describe('Dialect: wildcard filtering on non-text columns', function (): void {
             '',
             new SortCollection,
             new SearchCollection,
-            new FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('created_at', '*202*')]),
+            new FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('created_at', '*2024*')]),
         );
 
         $result = DataTable::query(User::query())
