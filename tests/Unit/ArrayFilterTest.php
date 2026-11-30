@@ -177,7 +177,7 @@ describe('QueryProcessor: Array filter application', function (): void {
         $filters = new FilterCollection([new Filter('status', ['active', 'inactive'])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
 
-        $result = $processor->process(Illuminate\Support\Facades\DB::table('users'), $request);
+        $result = $processor->process(DB::table('users'), $request);
 
         expect($result->paginator->total())->toBe(3);
     });
@@ -314,7 +314,7 @@ describe('QueryProcessor: multi_select filter application', function (): void {
         $filters = new FilterCollection([new Filter('status', ['active', 'invalid'])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
 
-        expect(fn (): \TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
             ->toThrow(InvalidFilterException::class, "Value 'invalid' is not in allowed options");
     });
 
@@ -322,7 +322,7 @@ describe('QueryProcessor: multi_select filter application', function (): void {
         $filters = new FilterCollection([new Filter('status', [['nested' => 'value']])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
 
-        expect(fn (): \TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
             ->toThrow(InvalidFilterException::class, 'Nested arrays are not allowed');
     });
 
@@ -330,7 +330,7 @@ describe('QueryProcessor: multi_select filter application', function (): void {
         $filters = new FilterCollection([new Filter('status', ['active', new stdClass])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
 
-        expect(fn (): \TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
             ->toThrow(InvalidFilterException::class, 'Filter values must be scalar or null');
     });
 
@@ -365,7 +365,7 @@ describe('QueryProcessor: multi_select filter application', function (): void {
             ->toThrow(InvalidFilterException::class, 'exceeds maximum of 20 items');
     });
 
-    it('keeps select as a single-value equality filter (backward compatibility)', function () use ($processor): void {
+    it('keeps select as a single-value equality filter (backward compatibility)', function (): void {
         $selectColumns = [
             Column::make('status')->filterable()->sortable()->filterType('select')->filterOptions([
                 ['value' => 'active', 'label' => 'Active'],

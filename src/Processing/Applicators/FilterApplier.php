@@ -105,6 +105,9 @@ final readonly class FilterApplier
                         $itemString = is_string($item) ? $item : json_encode($item);
                         throw InvalidFilterException::invalidValue($column->name, "Value '{$itemString}' is not in allowed options")->forRequest();
                     }
+                    if (! is_scalar($canonical)) {
+                        throw InvalidFilterException::invalidValue($column->name, json_encode($canonical))->forRequest();
+                    }
                     $canonicalValues[] = $canonical;
                 }
                 $value = $canonicalValues;
