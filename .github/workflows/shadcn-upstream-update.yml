@@ -59,6 +59,17 @@ jobs:
           EOF
           npm install --prefix "$SHADCN_PROJECT" --package-lock-only --ignore-scripts --no-audit --no-fund
 
+          cat <<'EOF' > "$SHADCN_PROJECT/tsconfig.json"
+          {
+            "compilerOptions": {
+              "baseUrl": ".",
+              "paths": {
+                "@/*": ["./*"]
+              }
+            }
+          }
+          EOF
+
           cat <<'EOF' > "$SHADCN_PROJECT/components.json"
           {
             "$schema": "https://ui.shadcn.com/schema.json",
@@ -112,7 +123,7 @@ jobs:
             echo "- **Local shim:** \`registry/data-table/components/ui/table.tsx\`"
             echo ""
             if grep -q '@/lib/utils' "$SHADCN_OUTPUT/table.tsx"; then
-              echo "> **Warning:** Upstream `table.tsx` imports `@/lib/utils` (`cn`), which does not exist in this repository. Adapt any desired changes to the local shim without introducing an unresolved `@/lib/utils` import."
+              echo '> **Warning:** Upstream `table.tsx` imports `@/lib/utils` (`cn`), which does not exist in this repository. Adapt any desired changes to the local shim without introducing an unresolved `@/lib/utils` import.'
               echo ""
             fi
             echo "## Unified Diff (\`table.tsx\` shim vs upstream)"
