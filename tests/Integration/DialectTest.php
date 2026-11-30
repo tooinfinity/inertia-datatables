@@ -171,6 +171,166 @@ describe('Dialect: searching non-text columns', function (): void {
         expect($result->paginator->total())->toBe(1)
             ->and($result->paginator->first()->name)->toBe('First');
     });
+
+    it('matches a timestamp column by its text representation', function (): void {
+        $first = createUser(['name' => 'First']);
+        $second = createUser(['name' => 'Second']);
+        createUser(['name' => 'Other']);
+
+        DB::table('users')->where('id', $first->id)
+            ->update(['created_at' => '2024-01-15 10:00:00']);
+        DB::table('users')->where('id', $second->id)
+            ->update(['created_at' => '2024-06-20 14:30:00']);
+        DB::table('users')->where('name', 'Other')
+            ->update(['created_at' => '2023-01-01 00:00:00']);
+
+        $result = DataTable::query(User::query())
+            ->columns([Column::make('created_at')->searchable()])
+            ->handle(requestFor('2024'));
+
+        expect($result->paginator->total())->toBe(2);
+    });
+
+    it('matches a combination of text and non-text searchable columns', function (): void {
+        createUser(['name' => 'First']);
+        createUser(['name' => 'Second']);
+
+        $result = DataTable::query(User::query())
+            ->columns([
+                Column::make('name')->searchable(),
+                Column::make('id')->searchable(),
+            ])
+            ->handle(requestFor('1'));
+
+        expect($result->paginator->total())->toBe(1)
+            ->and($result->paginator->first()->name)->toBe('First');
+    });
+
+    it('matches a per-column search on an integer column', function (): void {
+        createUser(['name' => 'First']);
+        createUser(['name' => 'Second']);
+
+        $request = new DataTableRequest(
+            1,
+            25,
+            '',
+            new SortCollection,
+            new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('id', '1')]),
+            new FilterCollection,
+        );
+
+        $result = DataTable::query(User::query())
+            ->columns([Column::make('id')->searchable()])
+            ->handle($request);
+
+        expect($result->paginator->total())->toBe(1)
+            ->and($result->paginator->first()->name)->toBe('First');
+    });
+
+    it('matches a per-column search on a timestamp column', function (): void {
+        $first = createUser(['name' => 'First']);
+        $second = createUser(['name' => 'Second']);
+        createUser(['name' => 'Other']);
+
+        DB::table('users')->where('id', $first->id)
+            ->update(['created_at' => '2024-01-15 10:00:00']);
+        DB::table('users')->where('id', $second->id)
+            ->update(['created_at' => '2024-06-20 14:30:00']);
+        DB::table('users')->where('name', 'Other')
+            ->update(['created_at' => '2023-01-01 00:00:00']);
+
+        $request = new DataTableRequest(
+            1,
+            25,
+            '',
+            new SortCollection,
+            new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('created_at', '2024')]),
+            new FilterCollection,
+        );
+
+        $result = DataTable::query(User::query())
+            ->columns([Column::make('created_at')->searchable()])
+            ->handle($request);
+
+        expect($result->paginator->total())->toBe(2);
+    });
+
+    it('matches a global search on an aliased field expression', function (): void {
+        createUser(['name' => 'First']);
+        createUser(['name' => 'Second']);
+
+        $result = DataTable::query(User::query())
+            ->columns([Column::make('user_id')->searchable()->field('id as user_id')])
+            ->handle(requestFor('1'));
+
+        expect($result->paginator->total())->toBe(1)
+            ->and($result->paginator->first()->name)->toBe('First');
+    });
+});
+
+describe('Dialect: wildcard filtering on non-text columns', function (): void {
+    it('matches a wildcard filter on an integer column', function (): void {
+        createUser(['name' => 'First']);
+        createUser(['name' => 'Second']);
+
+        $request = new DataTableRequest(
+            1,
+            25,
+            '',
+            new SortCollection,
+            new SearchCollection,
+            new FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('id', '*1*')]),
+        );
+
+        $result = DataTable::query(User::query())
+            ->columns([Column::make('id')->filterable()])
+            ->handle($request);
+
+        expect($result->paginator->total())->toBe(1)
+            ->and($result->paginator->first()->name)->toBe('First');
+    });
+
+    it('matches a wildcard filter on a timestamp column', function (): void {
+        $first = createUser(['name' => 'First']);
+        $second = createUser(['name' => 'Second']);
+        createUser(['name' => 'Other']);
+
+        DB::table('users')->where('id', $first->id)
+            ->update(['created_at' => '2024-01-15 10:00:00']);
+        DB::table('users')->where('id', $second->id)
+            ->update(['created_at' => '2024-06-20 14:30:00']);
+        DB::table('users')->where('name', 'Other')
+            ->update(['created_at' => '2023-01-01 00:00:00']);
+
+        $request = new DataTableRequest(
+            1,
+            25,
+            '',
+            new SortCollection,
+            new SearchCollection,
+            new FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('created_at', '*2024*')]),
+        );
+
+        $result = DataTable::query(User::query())
+            ->columns([Column::make('created_at')->filterable()])
+            ->handle($request);
+
+        expect($result->paginator->total())->toBe(2);
+    });
+});
+
+describe('Dialect: qualified and aliased columns on non-text searches', function (): void {
+    it('searches a qualified column name', function (): void {
+        createUser(['name' => 'First']);
+        createUser(['name' => 'Second']);
+
+        $result = DataTable::query(User::query())
+            ->columns([Column::make('id')->searchable()->field('users.id')])
+            ->handle(requestFor('1'));
+
+        expect($result->paginator->total())->toBe(1)
+            ->and($result->paginator->first()->name)->toBe('First');
+    });
 });
 
 describe('Dialect: boolean filters', function (): void {
