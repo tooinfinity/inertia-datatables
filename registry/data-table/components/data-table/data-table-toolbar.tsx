@@ -158,6 +158,24 @@ export function DataTableFilterChip({
         return matches(current);
     };
 
+    /**
+     * Normalizes a boolean filter value to a radio-group value recognized by the
+     * Yes/No options. Server responses carry query-string values as strings, so
+     * `"true"`/`"false"` and `"1"`/`"0"` must match their boolean counterparts.
+     * Returns `'true'` for Yes, `'false'` for No, and `undefined` when there is
+     * no selection. Other values (including truthy non-booleans) are treated as
+     * no selection; JavaScript truthiness is intentionally not used.
+     */
+    const filterValueMatchesBoolean = (value: unknown): 'true' | 'false' | undefined => {
+        if (value === true || value === 'true' || value === '1') {
+            return 'true';
+        }
+        if (value === false || value === 'false' || value === '0') {
+            return 'false';
+        }
+        return undefined;
+    };
+
     return (
         <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
             <DropdownMenuTrigger asChild>
@@ -221,7 +239,7 @@ export function DataTableFilterChip({
 
                 {canFilter && filterType === 'boolean' && (
                     <DropdownMenuRadioGroup
-                        value={filterValue === true ? 'true' : filterValue === false ? 'false' : undefined}
+                        value={filterValueMatchesBoolean(filterValue)}
                         onValueChange={(value) => {
                             handleFilterBooleanChange(value === 'true');
                         }}
@@ -230,7 +248,9 @@ export function DataTableFilterChip({
                         <DropdownMenuRadioItem
                             value="true"
                             className={`flex items-center gap-2 px-2 py-1 text-xs rounded cursor-pointer ${
-                                filterValue === true ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-accent'
+                                filterValueMatchesBoolean(filterValue) === 'true'
+                                    ? 'bg-primary/10 text-primary font-medium'
+                                    : 'hover:bg-accent'
                             }`}
                         >
                             <span className="truncate">Yes</span>
@@ -238,7 +258,9 @@ export function DataTableFilterChip({
                         <DropdownMenuRadioItem
                             value="false"
                             className={`flex items-center gap-2 px-2 py-1 text-xs rounded cursor-pointer ${
-                                filterValue === false ? 'bg-primary/10 text-primary font-medium' : 'hover:bg-accent'
+                                filterValueMatchesBoolean(filterValue) === 'false'
+                                    ? 'bg-primary/10 text-primary font-medium'
+                                    : 'hover:bg-accent'
                             }`}
                         >
                             <span className="truncate">No</span>

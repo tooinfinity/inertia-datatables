@@ -518,7 +518,7 @@ describe('DataTable filter chip menu accessibility (issue #108)', () => {
         );
     }
 
-    function renderBooleanChip(filterValue: boolean | undefined) {
+    function renderBooleanChip(filterValue: unknown) {
         return render(
             <DataTableFilterChip
                 columnId="published"
@@ -878,6 +878,83 @@ describe('DataTable filter chip menu accessibility (issue #108)', () => {
 
             expect(screen.queryAllByRole('checkbox')).toHaveLength(0);
             expect(screen.getAllByRole('menuitemradio')).toHaveLength(2);
+        });
+
+        it.each([
+            [true, 'Yes'],
+            ['true', 'Yes'],
+            ['1', 'Yes'],
+            [false, 'No'],
+            ['false', 'No'],
+            ['0', 'No'],
+        ] as const)('restores the %s selection for filter value %s', async (filterValue, expectedChecked) => {
+            const user = userEvent.setup();
+            renderBooleanChip(filterValue);
+
+            await user.click(screen.getByRole('button', { name: /^Published/ }));
+
+            expect(screen.getByRole('menuitemradio', { name: expectedChecked })).toHaveAttribute(
+                'aria-checked',
+                'true'
+            );
+            expect(
+                screen.getByRole('menuitemradio', { name: expectedChecked === 'Yes' ? 'No' : 'Yes' })
+            ).toHaveAttribute('aria-checked', 'false');
+        });
+
+        it.each([undefined, null, ''])('leaves both options unselected for %s', async (filterValue) => {
+            const user = userEvent.setup();
+            renderBooleanChip(filterValue);
+
+            await user.click(screen.getByRole('button', { name: /^Published/ }));
+
+            expect(screen.getByRole('menuitemradio', { name: 'Yes' })).toHaveAttribute(
+                'aria-checked',
+                'false'
+            );
+            expect(screen.getByRole('menuitemradio', { name: 'No' })).toHaveAttribute(
+                'aria-checked',
+                'false'
+            );
+        });
+
+        it('restores the opposite selection when the server-provided value changes', async () => {
+            const user = userEvent.setup();
+            const { rerender } = renderBooleanChip('true');
+
+            await user.click(screen.getByRole('button', { name: /^Published/ }));
+            expect(screen.getByRole('menuitemradio', { name: 'Yes' })).toHaveAttribute(
+                'aria-checked',
+                'true'
+            );
+
+            // The menu stays open across re-renders (local `menuOpen` state), so
+            // the server-provided value change is reflected immediately without
+            // re-opening the dropdown.
+            rerender(
+                <DataTableFilterChip
+                    columnId="published"
+                    label="Published"
+                    filterValue="false"
+                    searchValue=""
+                    filterType="boolean"
+                    filterOptions={[]}
+                    canSearch={false}
+                    canFilter={true}
+                    onFilterChange={vi.fn()}
+                    onColumnSearchChange={vi.fn()}
+                    onClearFilter={vi.fn()}
+                />
+            );
+
+            expect(screen.getByRole('menuitemradio', { name: 'No' })).toHaveAttribute(
+                'aria-checked',
+                'true'
+            );
+            expect(screen.getByRole('menuitemradio', { name: 'Yes' })).toHaveAttribute(
+                'aria-checked',
+                'false'
+            );
         });
     });
 });
