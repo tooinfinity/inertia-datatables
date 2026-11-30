@@ -41,8 +41,36 @@ jobs:
       # `$RUNNER_TEMP` and generate a reviewable proposal under `.github/shadcn-upstream/`.
       - name: Generate upstream shadcn/ui table proposal
         run: |
-          trap 'rm -f components.json' EXIT
-          cat <<'EOF' > components.json
+          SHADCN_PROJECT="$RUNNER_TEMP/shadcn-project"
+          SHADCN_OUTPUT="$RUNNER_TEMP/shadcn-upstream"
+          mkdir -p "$SHADCN_PROJECT" "$SHADCN_OUTPUT"
+
+          # The repository contains both bun.lock and package-lock.json. The shadcn
+          # CLI selects its package manager from the lockfile in its working
+          # directory, so running it at the repository root makes it invoke Bun
+          # even though this workflow installs dependencies with npm. Use a
+          # temporary npm project so CLI-installed dependencies never modify the
+          # repository's package.json or lockfiles.
+          cat <<'EOF' > "$SHADCN_PROJECT/package.json"
+          {
+            "name": "shadcn-upstream-proposal",
+            "private": true
+          }
+          EOF
+          npm install --prefix "$SHADCN_PROJECT" --package-lock-only --ignore-scripts --no-audit --no-fund
+
+          cat <<'EOF' > "$SHADCN_PROJECT/tsconfig.json"
+          {
+            "compilerOptions": {
+              "baseUrl": ".",
+              "paths": {
+                "@/*": ["./*"]
+              }
+            }
+          }
+          EOF
+
+          cat <<'EOF' > "$SHADCN_PROJECT/components.json"
           {
             "$schema": "https://ui.shadcn.com/schema.json",
             "style": "new-york",
@@ -64,16 +92,15 @@ jobs:
             "iconLibrary": "lucide"
           }
           EOF
-          mkdir -p "$RUNNER_TEMP/shadcn-upstream"
-          npx --no-install shadcn add table --overwrite --yes --path "$RUNNER_TEMP/shadcn-upstream"
-          test -f "$RUNNER_TEMP/shadcn-upstream/table.tsx"
+          npx --no-install shadcn add table --overwrite --yes --cwd "$SHADCN_PROJECT" --path "$SHADCN_OUTPUT"
+          test -f "$SHADCN_OUTPUT/table.tsx"
 
-          if cmp -s registry/data-table/components/ui/table.tsx "$RUNNER_TEMP/shadcn-upstream/table.tsx"; then
+          if cmp -s registry/data-table/components/ui/table.tsx "$SHADCN_OUTPUT/table.tsx"; then
             echo "No upstream differences for table.tsx."
             exit 0
           fi
 
-          UPSTREAM_SHA256=$(sha256sum "$RUNNER_TEMP/shadcn-upstream/table.tsx" | awk '{print $1}')
+          UPSTREAM_SHA256=$(sha256sum "$SHADCN_OUTPUT/table.tsx" | awk '{print $1}')
           if [ -f .github/shadcn-upstream/table-proposal.md ] && grep -Fq "\`${UPSTREAM_SHA256}\`" .github/shadcn-upstream/table-proposal.md; then
             echo "Upstream table.tsx matches recorded snapshot (${UPSTREAM_SHA256})."
             exit 0
@@ -95,20 +122,20 @@ jobs:
             echo "- **Upstream SHA-256:** \`${UPSTREAM_SHA256}\`"
             echo "- **Local shim:** \`registry/data-table/components/ui/table.tsx\`"
             echo ""
-            if grep -q '@/lib/utils' "$RUNNER_TEMP/shadcn-upstream/table.tsx"; then
-              echo "> **Warning:** Upstream \`table.tsx\` imports \`@/lib/utils\` (\`cn\`), which does not exist in this repository. Adapt any desired changes to the local shim without introducing an unresolved \`@/lib/utils\` import."
+            if grep -q '@/lib/utils' "$SHADCN_OUTPUT/table.tsx"; then
+              echo '> **Warning:** Upstream `table.tsx` imports `@/lib/utils` (`cn`), which does not exist in this repository. Adapt any desired changes to the local shim without introducing an unresolved `@/lib/utils` import.'
               echo ""
             fi
             echo "## Unified Diff (\`table.tsx\` shim vs upstream)"
             echo ""
             echo '```diff'
-            diff -u --label "a/registry/data-table/components/ui/table.tsx" --label "b/upstream/table.tsx" registry/data-table/components/ui/table.tsx "$RUNNER_TEMP/shadcn-upstream/table.tsx" || true
+            diff -u --label "a/registry/data-table/components/ui/table.tsx" --label "b/upstream/table.tsx" registry/data-table/components/ui/table.tsx "$SHADCN_OUTPUT/table.tsx" || true
             echo '```'
             echo ""
             echo "## Upstream \`table.tsx\`"
             echo ""
             echo '```tsx'
-            cat "$RUNNER_TEMP/shadcn-upstream/table.tsx"
+            cat "$SHADCN_OUTPUT/table.tsx"
             echo '```'
           } > .github/shadcn-upstream/table-proposal.md
 
