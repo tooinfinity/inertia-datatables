@@ -118,6 +118,31 @@ export function DataTableFilterChip({
         setMenuOpen(false);
     };
 
+    // Toggles a multi_select checkbox option while keeping the dropdown open so
+    // the user can keep selecting or deselecting multiple options. Selecting
+    // appends the option to the array; deselecting removes only that option.
+    const handleMultiSelectCheckboxChange = (value: string | number, checked: boolean) => {
+        if (checked) {
+            if (Array.isArray(filterValue)) {
+                const alreadySelected = filterValue.some((member) => filterValueMatches(member, value));
+                if (!alreadySelected) {
+                    onFilterChange(columnId, [...filterValue, value]);
+                }
+            } else {
+                onFilterChange(columnId, [value]);
+            }
+        } else if (Array.isArray(filterValue)) {
+            onFilterChange(
+                columnId,
+                filterValue.filter((member) => !filterValueMatches(member, value)),
+            );
+        } else {
+            onFilterChange(columnId, []);
+        }
+        // Intentionally do not close the menu: multi-selection toggles should
+        // keep the dropdown open until the user explicitly closes it.
+    };
+
     const handleFilterBooleanChange = (value: boolean) => {
         onFilterChange(columnId, value);
         setMenuOpen(false);
@@ -224,6 +249,27 @@ export function DataTableFilterChip({
                                 checked={filterValueMatches(filterValue, option.value)}
                                 onCheckedChange={(checked) => {
                                     handleFilterCheckboxChange(option.value, checked);
+                                }}
+                                className={`flex items-center gap-2 px-2 py-1 text-xs rounded cursor-pointer ${
+                                    filterValueMatches(filterValue, option.value)
+                                        ? 'bg-primary/10 text-primary font-medium'
+                                        : 'hover:bg-accent'
+                                }`}
+                            >
+                                <span className="truncate">{option.label}</span>
+                            </DropdownMenuCheckboxItem>
+                        ))}
+                    </div>
+                )}
+
+                {canFilter && filterType === 'multi_select' && filterOptions.length > 0 && (
+                    <div className="space-y-0.5 p-1 max-h-[200px] overflow-y-auto">
+                        {filterOptions.map((option) => (
+                            <DropdownMenuCheckboxItem
+                                key={option.value}
+                                checked={filterValueMatches(filterValue, option.value)}
+                                onCheckedChange={(checked) => {
+                                    handleMultiSelectCheckboxChange(option.value, checked);
                                 }}
                                 className={`flex items-center gap-2 px-2 py-1 text-xs rounded cursor-pointer ${
                                     filterValueMatches(filterValue, option.value)

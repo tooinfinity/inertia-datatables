@@ -196,7 +196,12 @@ Column::make('status')->filterable();              // Enable filtering (text inp
 Column::make('status')->filterable()->filterType('select')->filterOptions([
     ['value' => 'active', 'label' => 'Active'],
     ['value' => 'inactive', 'label' => 'Inactive'],
-]);                                                // Select dropdown filter
+]);                                                // Select dropdown filter (single value)
+Column::make('status')->filterable()->filterType('multi_select')->filterOptions([
+    ['value' => 'draft', 'label' => 'Draft'],
+    ['value' => 'published', 'label' => 'Published'],
+    ['value' => 'archived', 'label' => 'Archived'],
+]);                                                // Multi-select dropdown filter (multiple values)
 Column::make('status')->filterable()->filterEnum(PostStatus::class);            // Select options from a backed enum
 Column::make('is_admin')->filterable()->filterType('boolean'); // Yes/No filter
 Column::make('internal_id')->hidden();             // Hide from UI (but available in data)
@@ -458,7 +463,8 @@ The `->hidden()` option marks a column as hidden in the **UI only**. It does **n
 | Type | Description | UI Control |
 |------|-------------|------------|
 | `text` (default) | Free-text exact match | Text input |
-| `select` | Predefined options | Checkbox list |
+| `select` | Predefined options, single value | Checkbox list |
+| `multi_select` | Predefined options, multiple values | Checkbox list (multiple selections) |
 | `boolean` | True/false values | Yes/No checkboxes |
 
 #### `->filterEnum()` — Backed enum select options
@@ -527,6 +533,28 @@ The same application enum can be consumed in TypeScript when Laravel Wayfinder
 is installed (Wayfinder can generate a TypeScript representation of the enum),
 but this package does not depend on Wayfinder — it only serializes the backed
 values through its existing `filter_options` response contract.
+
+#### `select` vs `multi_select`
+
+Both `select` and `multi_select` render predefined options as a checkbox list,
+but they differ in how many values can be active at once:
+
+| | `select` | `multi_select` |
+|---|---|---|
+| Values | Exactly one | Zero, one, or many |
+| SQL constraint | `WHERE column = ?` | `WHERE column IN (?, ?, ...)` |
+| Empty selection | No active filter | No active filter |
+| Query string | `filters[status]=active` | `filters[status][]=draft&filters[status][]=published` |
+
+Use `select` when only one option should apply. Use `multi_select` when the
+user should be able to combine several configured options. Selecting an option
+in a `multi_select` filter adds it to the current selection; deselecting removes
+only that option. An empty `multi_select` selection applies no constraint.
+
+Submitted `multi_select` values are validated against `filter_options`, must be
+a flat array of scalars, are deduplicated, and are subject to the same maximum
+array size as other filter values. Duplicate values are normalized without
+changing the filtering result.
 
 ### Request Parameters
 

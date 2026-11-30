@@ -78,6 +78,51 @@ final readonly class FilterApplier
         string $target,
         mixed $value,
     ): void {
+        // multi_select: an array of configured options, applied with whereIn().
+        // An empty selection means no active filter (no constraint is added).
+        if ($column->filterType === 'multi_select') {
+            if (! is_array($value)) {
+                throw InvalidFilterException::invalidValue($column->name, $value)->forRequest();
+            }
+
+            // Reject nested arrays and non-scalar values before option
+            // validation, reusing the same rejection reasons as sanitization.
+            foreach ($value as $item) {
+                if (is_array($item)) {
+                    throw InvalidFilterException::invalidValue($column->name, 'Nested arrays are not allowed')->forRequest();
+                }
+                if (! is_scalar($item) && $item !== null) {
+                    throw InvalidFilterException::invalidValue($column->name, 'Filter values must be scalar or null')->forRequest();
+                }
+            }
+
+            // Validate every submitted value against the configured options.
+            if ($column->filterOptions !== []) {
+                $canonicalValues = [];
+                foreach ($value as $item) {
+                    $canonical = $this->resolveSelectValue($item, $column->filterOptions);
+                    if ($canonical === null) {
+                        $itemString = is_string($item) ? $item : json_encode($item);
+                        throw InvalidFilterException::invalidValue($column->name, "Value '{$itemString}' is not in allowed options")->forRequest();
+                    }
+                    $canonicalValues[] = $canonical;
+                }
+                $value = $canonicalValues;
+            }
+
+            // Normalize duplicate values without changing filtering semantics.
+            $value = array_values(array_unique($value));
+
+            // Empty selection means no active filter.
+            if ($value === []) {
+                return;
+            }
+
+            $query->whereIn($target, $value);
+
+            return;
+        }
+
         // Handle array values - use whereIn for multi-value filtering
         if (is_array($value)) {
             // For select filter type, validate against allowed options

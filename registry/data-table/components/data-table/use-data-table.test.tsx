@@ -877,6 +877,139 @@ describe('useDataTable', () => {
         );
     });
 
+    it('sends multi_select filter values as repeated filters[col][] params', () => {
+        const initialData = createMockData();
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            const result = useDataTable({ data: initialData });
+            capturedResult = result;
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handleFilterChange('status', ['draft', 'published']));
+
+        act(() => vi.advanceTimersByTime(300));
+
+        expect(router.visit).toHaveBeenCalledWith(
+            '/?filters%5Bstatus%5D%5B%5D=draft&filters%5Bstatus%5D%5B%5D=published&page=1',
+            expect.any(Object)
+        );
+    });
+
+    it('clears a multi_select filter so no repeated filters[col][] params remain', () => {
+        const initialData = createMockData({
+            query: {
+                page: 1,
+                per_page: 25,
+                search: '',
+                sort: [],
+                searches: [],
+                filters: [{ column: 'status', value: ['draft', 'published'] }],
+            },
+        });
+
+        global.location.search = '?filters%5Bstatus%5D%5B%5D=draft&filters%5Bstatus%5D%5B%5D=published&page=1';
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            const result = useDataTable({ data: initialData });
+            capturedResult = result;
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handleFilterChange('status', []));
+
+        act(() => vi.advanceTimersByTime(300));
+
+        expect(router.visit).toHaveBeenCalledWith('/?page=1', expect.any(Object));
+    });
+
+    it('restores multi_select filter values from server query', () => {
+        const initialData = createMockData({
+            query: {
+                page: 1,
+                per_page: 25,
+                search: '',
+                sort: [],
+                searches: [],
+                filters: [{ column: 'status', value: ['draft', 'published'] }],
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            const result = useDataTable({ data: initialData });
+            capturedResult = result;
+            return null;
+        };
+        render(<TestWrapper />);
+
+        expect(capturedResult!.state.filters).toEqual({ status: ['draft', 'published'] });
+    });
+
+    it('retains multi_select selection after server-response synchronization', () => {
+        const initialData = createMockData({
+            query: {
+                page: 1,
+                per_page: 25,
+                search: '',
+                sort: [],
+                searches: [],
+                filters: [{ column: 'status', value: ['draft'] }],
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = ({ data }: { data: typeof initialData }) => {
+            const result = useDataTable({ data });
+            capturedResult = result;
+            return null;
+        };
+        const { rerender } = render(<TestWrapper data={initialData} />);
+
+        rerender(
+            <TestWrapper
+                data={{
+                    ...initialData,
+                    query: {
+                        ...initialData.query,
+                        filters: [{ column: 'status', value: ['draft', 'published'] }],
+                    },
+                }}
+            />
+        );
+
+        expect(capturedResult!.state.filters).toEqual({ status: ['draft', 'published'] });
+    });
+
+    it('matches numeric option values against string query values', () => {
+        const initialData = createMockData({
+            query: {
+                page: 1,
+                per_page: 25,
+                search: '',
+                sort: [],
+                searches: [],
+                filters: [{ column: 'status', value: [1, 2] }],
+            },
+        });
+
+        global.location.search = '?filters%5Bstatus%5D%5B%5D=1&filters%5Bstatus%5D%5B%5D=2&page=1';
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            const result = useDataTable({ data: initialData });
+            capturedResult = result;
+            return null;
+        };
+        render(<TestWrapper />);
+
+        expect(capturedResult!.state.filters).toEqual({ status: [1, 2] });
+    });
+
     it('updates existing filter value', () => {
         const initialData = createMockData({
             query: {

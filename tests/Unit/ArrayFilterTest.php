@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTableRequest;
@@ -254,5 +255,139 @@ describe('DataTableRequest: Array filter integration', function (): void {
         expect($array['filters'])->toHaveCount(1);
         expect($array['filters'][0]['column'])->toBe('status');
         expect($array['filters'][0]['value'])->toBe(['active', 'inactive']);
+    });
+});
+
+describe('QueryProcessor: multi_select filter application', function (): void {
+    $columns = [
+        Column::make('name')->searchable()->sortable()->filterable(),
+        Column::make('status')->filterable()->sortable()->filterType('multi_select')->filterOptions([
+            ['value' => 'active', 'label' => 'Active'],
+            ['value' => 'inactive', 'label' => 'Inactive'],
+            ['value' => 'pending', 'label' => 'Pending'],
+        ]),
+        Column::make('role')->filterable()->sortable()->filterType('multi_select')->filterOptions([
+            ['value' => 'admin', 'label' => 'Admin'],
+            ['value' => 'user', 'label' => 'User'],
+        ]),
+        Column::make('is_admin')->filterable()->filterType('boolean'),
+        Column::make('created_at')->sortable(),
+    ];
+
+    $processor = new QueryProcessor($columns);
+
+    beforeEach(function (): void {
+        createUser(['name' => 'John', 'email' => 'john@example.com', 'status' => 'active', 'role' => 'admin', 'is_admin' => true]);
+        createUser(['name' => 'Jane', 'email' => 'jane@example.com', 'status' => 'inactive', 'role' => 'user', 'is_admin' => false]);
+        createUser(['name' => 'Bob', 'email' => 'bob@example.com', 'status' => 'active', 'role' => 'user', 'is_admin' => false]);
+        createUser(['name' => 'Alice', 'email' => 'alice@example.com', 'status' => 'pending', 'role' => 'admin', 'is_admin' => true]);
+    });
+
+    it('applies multi_select with whereIn for Eloquent', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['active', 'inactive'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(3); // John, Jane, Bob (not Alice who is pending)
+    });
+
+    it('applies multi_select with whereIn for Query Builder', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['active', 'pending'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(DB::table('users'), $request);
+
+        expect($result->paginator->total())->toBe(3); // John, Bob, Alice
+    });
+
+    it('applies no constraint for an empty multi_select selection', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', [])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(4);
+    });
+
+    it('validates multi_select values against configured options', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['active', 'invalid'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        expect(fn (): \TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+            ->toThrow(InvalidFilterException::class, "Value 'invalid' is not in allowed options");
+    });
+
+    it('rejects nested arrays for multi_select', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', [['nested' => 'value']])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        expect(fn (): \TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+            ->toThrow(InvalidFilterException::class, 'Nested arrays are not allowed');
+    });
+
+    it('rejects non-scalar values in multi_select arrays', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['active', new stdClass])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        expect(fn (): \TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+            ->toThrow(InvalidFilterException::class, 'Filter values must be scalar or null');
+    });
+
+    it('normalizes duplicate multi_select values', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['active', 'active', 'inactive'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(3); // John, Jane, Bob
+    });
+
+    it('supports multiple simultaneous multi_select filters', function () use ($processor): void {
+        $filters = new FilterCollection([
+            new Filter('status', ['active', 'pending']),
+            new Filter('role', ['admin']),
+        ]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(User::query(), $request);
+
+        // Active/Pending + Admin = John (active, admin) and Alice (pending, admin)
+        expect($result->paginator->total())->toBe(2);
+    });
+
+    it('enforces the maximum array size for multi_select values', function (): void {
+        $values = array_map(fn (int $i): string => "value{$i}", range(1, 25));
+        $queryString = implode('&', array_map(fn (string $v): string => "filters[status][]={$v}", $values));
+        $request = Request::create("/test?{$queryString}");
+
+        expect(fn (): FilterCollection => FilterCollection::fromRequest($request, 'filters', 20, 500))
+            ->toThrow(InvalidFilterException::class, 'exceeds maximum of 20 items');
+    });
+
+    it('keeps select as a single-value equality filter (backward compatibility)', function () use ($processor): void {
+        $selectColumns = [
+            Column::make('status')->filterable()->sortable()->filterType('select')->filterOptions([
+                ['value' => 'active', 'label' => 'Active'],
+                ['value' => 'inactive', 'label' => 'Inactive'],
+            ]),
+        ];
+        $selectProcessor = new QueryProcessor($selectColumns);
+
+        $filters = new FilterCollection([new Filter('status', 'active')]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $selectProcessor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(2); // John, Bob
+    });
+
+    it('keeps boolean filter behavior unchanged', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('is_admin', true)]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(2); // John, Alice
     });
 });
