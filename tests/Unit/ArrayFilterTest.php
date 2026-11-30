@@ -31,8 +31,10 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
-    Schema::dropIfExists('users');
+    // Drop posts before users: posts.user_id references users, so PostgreSQL
+    // and MySQL enforce the foreign key and reject dropping users first.
     Schema::dropIfExists('posts');
+    Schema::dropIfExists('users');
 });
 
 describe('FilterCollection: Array filter handling', function (): void {
