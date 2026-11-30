@@ -173,14 +173,15 @@ describe('Dialect: searching non-text columns', function (): void {
     });
 
     it('matches a timestamp column by its text representation', function (): void {
-        createUser(['name' => 'First']);
-        createUser(['name' => 'Second']);
+        createUser(['name' => 'First', 'created_at' => '2024-01-15 12:00:00']);
+        createUser(['name' => 'Second', 'created_at' => '2025-06-20 12:00:00']);
 
         $result = DataTable::query(User::query())
             ->columns([Column::make('created_at')->searchable()])
-            ->handle(requestFor('202'));
+            ->handle(requestFor('2024'));
 
-        expect($result->paginator->total())->toBe(2);
+        expect($result->paginator->total())->toBe(1)
+            ->and($result->paginator->first()->name)->toBe('First');
     });
 
     it('matches a combination of text and non-text searchable columns', function (): void {
@@ -220,15 +221,15 @@ describe('Dialect: searching non-text columns', function (): void {
     });
 
     it('matches a per-column search on a timestamp column', function (): void {
-        createUser(['name' => 'First']);
-        createUser(['name' => 'Second']);
+        createUser(['name' => 'First', 'created_at' => '2024-01-15 12:00:00']);
+        createUser(['name' => 'Second', 'created_at' => '2025-06-20 12:00:00']);
 
         $request = new DataTableRequest(
             1,
             25,
             '',
             new SortCollection,
-            new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('created_at', '202')]),
+            new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('created_at', '2024')]),
             new FilterCollection,
         );
 
@@ -236,7 +237,8 @@ describe('Dialect: searching non-text columns', function (): void {
             ->columns([Column::make('created_at')->searchable()])
             ->handle($request);
 
-        expect($result->paginator->total())->toBe(2);
+        expect($result->paginator->total())->toBe(1)
+            ->and($result->paginator->first()->name)->toBe('First');
     });
 
     it('matches a global search on an aliased field expression', function (): void {
@@ -275,8 +277,8 @@ describe('Dialect: wildcard filtering on non-text columns', function (): void {
     });
 
     it('matches a wildcard filter on a timestamp column', function (): void {
-        createUser(['name' => 'First']);
-        createUser(['name' => 'Second']);
+        createUser(['name' => 'First', 'created_at' => '2024-01-15 12:00:00']);
+        createUser(['name' => 'Second', 'created_at' => '2025-06-20 12:00:00']);
 
         $request = new DataTableRequest(
             1,
@@ -284,14 +286,15 @@ describe('Dialect: wildcard filtering on non-text columns', function (): void {
             '',
             new SortCollection,
             new SearchCollection,
-            new FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('created_at', '*202*')]),
+            new FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('created_at', '*2024*')]),
         );
 
         $result = DataTable::query(User::query())
             ->columns([Column::make('created_at')->filterable()])
             ->handle($request);
 
-        expect($result->paginator->total())->toBe(2);
+        expect($result->paginator->total())->toBe(1)
+            ->and($result->paginator->first()->name)->toBe('First');
     });
 });
 
