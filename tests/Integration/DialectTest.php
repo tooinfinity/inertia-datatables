@@ -197,6 +197,59 @@ describe('Dialect: searching non-text columns', function (): void {
         expect($result->paginator->total())->toBe(1)
             ->and($result->paginator->first()->name)->toBe('First');
     });
+
+    it('matches a per-column search on an integer column', function (): void {
+        createUser(['name' => 'First']);
+        createUser(['name' => 'Second']);
+
+        $request = new DataTableRequest(
+            1,
+            25,
+            '',
+            new SortCollection,
+            new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('id', '1')]),
+            new FilterCollection,
+        );
+
+        $result = DataTable::query(User::query())
+            ->columns([Column::make('id')->searchable()])
+            ->handle($request);
+
+        expect($result->paginator->total())->toBe(1)
+            ->and($result->paginator->first()->name)->toBe('First');
+    });
+
+    it('matches a per-column search on a timestamp column', function (): void {
+        createUser(['name' => 'First']);
+        createUser(['name' => 'Second']);
+
+        $request = new DataTableRequest(
+            1,
+            25,
+            '',
+            new SortCollection,
+            new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('created_at', '202')]),
+            new FilterCollection,
+        );
+
+        $result = DataTable::query(User::query())
+            ->columns([Column::make('created_at')->searchable()])
+            ->handle($request);
+
+        expect($result->paginator->total())->toBe(2);
+    });
+
+    it('matches a global search on an aliased field expression', function (): void {
+        createUser(['name' => 'First']);
+        createUser(['name' => 'Second']);
+
+        $result = DataTable::query(User::query())
+            ->columns([Column::make('user_id')->searchable()->field('id as user_id')])
+            ->handle(requestFor('1'));
+
+        expect($result->paginator->total())->toBe(1)
+            ->and($result->paginator->first()->name)->toBe('First');
+    });
 });
 
 describe('Dialect: wildcard filtering on non-text columns', function (): void {
