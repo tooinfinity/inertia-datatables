@@ -71,12 +71,28 @@ vi.mock('@/components/ui/dropdown-menu', () => {
     }>({ value: undefined, onValueChange: undefined });
 
     return {
-        DropdownMenu: ({ children, open, onOpenChange, ...props }: Record<string, unknown>) => (
+        DropdownMenu: ({
+            children,
+            open,
+            onOpenChange,
+            ...props
+        }: {
+            children?: React.ReactNode;
+            open?: boolean;
+            onOpenChange?: (_open: boolean) => void;
+        } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>) => (
             <DropdownMenuContext.Provider value={{ open: open ?? false, onOpenChange }}>
                 <div data-open={open} {...props}>{children}</div>
             </DropdownMenuContext.Provider>
         ),
-        DropdownMenuTrigger: ({ children, asChild, ...props }: Record<string, unknown>) => {
+        DropdownMenuTrigger: ({
+            children,
+            asChild,
+            ...props
+        }: {
+            children?: React.ReactNode;
+            asChild?: boolean;
+        } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>) => {
             const ctx = React.useContext(DropdownMenuContext);
             const handleClick = () => {
                 if (ctx.onOpenChange) {
@@ -84,7 +100,9 @@ vi.mock('@/components/ui/dropdown-menu', () => {
                 }
             };
             if (asChild && React.isValidElement(children)) {
-                const child = children as React.ReactElement;
+                const child = children as React.ReactElement<{
+                    onClick?: (event: React.MouseEvent) => void;
+                }>;
                 return React.cloneElement(child, {
                     onClick: (event: React.MouseEvent) => {
                         child.props.onClick?.(event);
@@ -94,11 +112,18 @@ vi.mock('@/components/ui/dropdown-menu', () => {
             }
             return <div {...props} onClick={handleClick}>{children}</div>;
         },
-        DropdownMenuContent: ({ children, ...props }: Record<string, unknown>) => (
+        DropdownMenuContent: ({ children, ...props }: { children?: React.ReactNode } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>) => (
             <div {...props}>{children}</div>
         ),
-        DropdownMenuSeparator: ({ ...props }: Record<string, unknown>) => <div {...props} />,
-        DropdownMenuItem: ({ children, onSelect, ...props }: Record<string, unknown>) => (
+        DropdownMenuSeparator: ({ ...props }: React.HTMLAttributes<HTMLDivElement>) => <div {...props} />,
+        DropdownMenuItem: ({
+            children,
+            onSelect,
+            ...props
+        }: {
+            children?: React.ReactNode;
+            onSelect?: (event: Event) => void;
+        } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>) => (
             <div
                 {...props}
                 role="menuitem"
@@ -110,10 +135,19 @@ vi.mock('@/components/ui/dropdown-menu', () => {
                 {children}
             </div>
         ),
-        DropdownMenuLabel: ({ children, ...props }: Record<string, unknown>) => (
+        DropdownMenuLabel: ({ children, ...props }: { children?: React.ReactNode } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>) => (
             <div {...props}>{children}</div>
         ),
-        DropdownMenuCheckboxItem: ({ children, checked = false, onCheckedChange, ...props }: Record<string, unknown>) => (
+        DropdownMenuCheckboxItem: ({
+            children,
+            checked = false,
+            onCheckedChange,
+            ...props
+        }: {
+            children?: React.ReactNode;
+            checked?: boolean;
+            onCheckedChange?: (checked: boolean) => void;
+        } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>) => (
             <div
                 {...props}
                 role="menuitemcheckbox"
@@ -126,12 +160,30 @@ vi.mock('@/components/ui/dropdown-menu', () => {
                 {children}
             </div>
         ),
-        DropdownMenuRadioGroup: ({ children, value, onValueChange, ...props }: Record<string, unknown>) => (
+        DropdownMenuRadioGroup: ({
+            children,
+            value,
+            onValueChange,
+            ...props
+        }: {
+            children?: React.ReactNode;
+            value?: string;
+            onValueChange?: (value: string) => void;
+        } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>) => (
             <DropdownMenuRadioGroupContext.Provider value={{ value, onValueChange }}>
                 <div {...props} role="group" aria-orientation="vertical">{children}</div>
             </DropdownMenuRadioGroupContext.Provider>
         ),
-        DropdownMenuRadioItem: ({ children, value, onCheckedChange, ...props }: Record<string, unknown>) => {
+        DropdownMenuRadioItem: ({
+            children,
+            value,
+            onCheckedChange,
+            ...props
+        }: {
+            children?: React.ReactNode;
+            value: string;
+            onCheckedChange?: (checked: boolean) => void;
+        } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>) => {
             const ctx = React.useContext(DropdownMenuRadioGroupContext);
             const checked = ctx.value === value;
             return (
