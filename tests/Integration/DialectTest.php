@@ -175,11 +175,14 @@ describe('Dialect: searching non-text columns', function (): void {
     it('matches a timestamp column by its text representation', function (): void {
         $first = createUser(['name' => 'First']);
         $second = createUser(['name' => 'Second']);
+        createUser(['name' => 'Other']);
 
         DB::table('users')->where('id', $first->id)
             ->update(['created_at' => '2024-01-15 10:00:00']);
         DB::table('users')->where('id', $second->id)
             ->update(['created_at' => '2024-06-20 14:30:00']);
+        DB::table('users')->where('name', 'Other')
+            ->update(['created_at' => '2023-01-01 00:00:00']);
 
         $result = DataTable::query(User::query())
             ->columns([Column::make('created_at')->searchable()])
@@ -227,11 +230,14 @@ describe('Dialect: searching non-text columns', function (): void {
     it('matches a per-column search on a timestamp column', function (): void {
         $first = createUser(['name' => 'First']);
         $second = createUser(['name' => 'Second']);
+        createUser(['name' => 'Other']);
 
         DB::table('users')->where('id', $first->id)
             ->update(['created_at' => '2024-01-15 10:00:00']);
         DB::table('users')->where('id', $second->id)
             ->update(['created_at' => '2024-06-20 14:30:00']);
+        DB::table('users')->where('name', 'Other')
+            ->update(['created_at' => '2023-01-01 00:00:00']);
 
         $request = new DataTableRequest(
             1,
@@ -287,11 +293,14 @@ describe('Dialect: wildcard filtering on non-text columns', function (): void {
     it('matches a wildcard filter on a timestamp column', function (): void {
         $first = createUser(['name' => 'First']);
         $second = createUser(['name' => 'Second']);
+        createUser(['name' => 'Other']);
 
         DB::table('users')->where('id', $first->id)
             ->update(['created_at' => '2024-01-15 10:00:00']);
         DB::table('users')->where('id', $second->id)
             ->update(['created_at' => '2024-06-20 14:30:00']);
+        DB::table('users')->where('name', 'Other')
+            ->update(['created_at' => '2023-01-01 00:00:00']);
 
         $request = new DataTableRequest(
             1,
