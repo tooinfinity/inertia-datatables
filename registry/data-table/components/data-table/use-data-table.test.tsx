@@ -3603,5 +3603,169 @@ describe('namespaced multi-table query state', () => {
         );
         expect(postsPage2[postsPage2.length - 1][0]).toContain('posts%5Bpage%5D=2');
     });
+
+    it('clears indexed filter entries when a filter is cleared', () => {
+        global.location.search =
+            '?users%5Bfilters%5D%5Bstatus%5D%5B0%5D=active&users%5Bfilters%5D%5Bstatus%5D%5B1%5D=pending&users%5Bpage%5D=1';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({ data: usersData, url: '/dashboard' });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => usersResult!.handleFilterChange('status', undefined));
+        act(() => vi.advanceTimersByTime(300));
+
+        const calls = vi.mocked(router.visit).mock.calls;
+        const url = calls[calls.length - 1][0] as string;
+        expect(url).not.toContain('users%5Bfilters%5D%5Bstatus%5D');
+        expect(url).not.toContain('users%5Bfilters%5D%5Bstatus%5D%5B0%5D');
+        expect(url).not.toContain('users%5Bfilters%5D%5Bstatus%5D%5B1%5D');
+        expect(url).toContain('users%5Bpage%5D=1');
+    });
+
+    it('replaces indexed filter entries with new values', () => {
+        global.location.search =
+            '?users%5Bfilters%5D%5Bstatus%5D%5B0%5D=active&users%5Bfilters%5D%5Bstatus%5D%5B1%5D=pending&users%5Bpage%5D=1';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({ data: usersData, url: '/dashboard' });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => usersResult!.handleFilterChange('status', 'archived'));
+        act(() => vi.advanceTimersByTime(300));
+
+        const calls = vi.mocked(router.visit).mock.calls;
+        const url = calls[calls.length - 1][0] as string;
+        expect(url).toContain('users%5Bfilters%5D%5Bstatus%5D=archived');
+        expect(url).not.toContain('users%5Bfilters%5D%5Bstatus%5D%5B0%5D');
+        expect(url).not.toContain('users%5Bfilters%5D%5Bstatus%5D%5B1%5D');
+        expect(url).toContain('users%5Bpage%5D=1');
+    });
+
+    it('preserves multi-value filters when another table updates pagination', () => {
+        global.location.search =
+            '?users%5Bpage%5D=1&posts%5Bfilters%5D%5Bstatus%5D%5B%5D=active&posts%5Bfilters%5D%5Bstatus%5D%5B%5D=pending';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/dashboard',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                url: '/dashboard',
+                dataPropName: 'posts',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // Users changes page before the browser URL updates.
+        act(() => usersResult!.handlePageChange(2));
+
+        const calls = vi.mocked(router.visit).mock.calls;
+        const usersUrl = calls[calls.length - 1][0] as string;
+        expect(usersUrl).toContain('users%5Bpage%5D=2');
+        expect(usersUrl).toContain('posts%5Bfilters%5D%5Bstatus%5D%5B%5D=active');
+        expect(usersUrl).toContain('posts%5Bfilters%5D%5Bstatus%5D%5B%5D=pending');
+
+        // Posts changes page — users' page change and posts' multi-value
+        // filters must both survive.
+        act(() => postsResult!.handlePageChange(3));
+
+        const postsUrl = vi.mocked(router.visit).mock.calls.at(-1)![0] as string;
+        expect(postsUrl).toContain('posts%5Bpage%5D=3');
+        expect(postsUrl).toContain('users%5Bpage%5D=2');
+        expect(postsUrl).toContain('posts%5Bfilters%5D%5Bstatus%5D%5B%5D=active');
+        expect(postsUrl).toContain('posts%5Bfilters%5D%5Bstatus%5D%5B%5D=pending');
+    });
+
+    it('acknowledges pending state across tables after a successful visit', () => {
+        global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/dashboard',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                url: '/dashboard',
+                dataPropName: 'posts',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // 1. Users changes page to 2 (pending, no browser URL update yet).
+        act(() => usersResult!.handlePageChange(2));
+
+        const usersPage2 = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call): call is [string, unknown] =>
+                    typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=2')
+            );
+        expect(usersPage2.length).toBeGreaterThan(0);
+        expect(usersPage2[usersPage2.length - 1][0]).toContain('users%5Bpage%5D=2');
+
+        // 2. Posts visits before the users response completes.
+        act(() => postsResult!.handlePageChange(3));
+
+        const postsPage3 = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call): call is [string, unknown] =>
+                    typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=3')
+            );
+        expect(postsPage3.length).toBeGreaterThan(0);
+        expect(postsPage3[postsPage3.length - 1][0]).toContain('posts%5Bpage%5D=3');
+        expect(postsPage3[postsPage3.length - 1][0]).toContain('users%5Bpage%5D=2');
+
+        // 3. Posts succeeds with the users change included — this acknowledges
+        //    the pending users[page]=2 for all tables sharing the endpoint.
+        const postsSuccess = postsPage3[postsPage3.length - 1][1]?.onSuccess as
+            | (() => void)
+            | undefined;
+        expect(postsSuccess).toBeDefined();
+        act(() => postsSuccess());
+
+        // 4. Browser history changes the users page to 5.
+        global.location.search = '?users%5Bpage%5D=5&posts%5Bpage%5D=3';
+
+        // 5. A subsequent users update preserves the restored value rather
+        //    than replaying stale pending state.
+        act(() => usersResult!.handlePageChange(6));
+
+        const usersPage6 = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call): call is [string, unknown] =>
+                    typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=6')
+            );
+        expect(usersPage6.length).toBeGreaterThan(0);
+        expect(usersPage6[usersPage6.length - 1][0]).toContain('users%5Bpage%5D=6');
+        expect(usersPage6[usersPage6.length - 1][0]).toContain('posts%5Bpage%5D=3');
+        // The stale pending users[page]=2 must not be replayed.
+        const usersUrl = usersPage6[usersPage6.length - 1][0];
+        const usersPageParam = new URL(usersUrl, 'http://localhost').searchParams.get('users[page]');
+        expect(usersPageParam).toBe('6');
+    });
 });
 

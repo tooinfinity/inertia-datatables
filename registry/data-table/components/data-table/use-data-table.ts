@@ -175,7 +175,6 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     // so we only track state for explicit endpoints.
     const endpointQueryRef = useRef<URLSearchParams | null>(null);
     const endpointBrowserKeysRef = useRef(new Set<string>());
-    const pendingEndpointParamsRef = useRef<Record<string, unknown> | null>(null);
     const endpointUrlRef = useRef<string | null>(null);
     // Track the last value sent to the server for each debounced field
     const lastSentRef = useRef<{
@@ -442,7 +441,6 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                         KEYS
                     );
                     endpointBrowserKeysRef.current.clear();
-                    pendingEndpointParamsRef.current = null;
                     endpointUrlRef.current = url;
                 }
                 // Start from our authoritative in-memory state rather than
@@ -456,19 +454,33 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
 
                 if (isSamePath) {
                     const browserParams = new URLSearchParams(window.location.search);
-                    const pendingKeys = new Set(
-                        Object.keys(pendingEndpointParamsRef.current ?? {})
-                    );
+                    const sharedPending = pendingEndpointParamsByUrl.get(url) ?? {};
+                    const pendingKeys = new Set(Object.keys(sharedPending));
+
+                    // Group browser params by key, preserving all values for
+                    // multi-value params (e.g. filters[col][]=a&filters[col][]=b).
+                    const browserByKey = new Map<string, string[]>();
+                    for (const [key, value] of browserParams) {
+                        const values = browserByKey.get(key) ?? [];
+                        values.push(value);
+                        browserByKey.set(key, values);
+                    }
 
                     // Overlay external browser changes; skip keys we have
-                    // pending changes for since our state is newer.
-                    for (const [key, value] of browserParams) {
+                    // pending changes for since our state is newer. Use
+                    // delete+append instead of set() so repeated values are
+                    // preserved rather than collapsed to a single value.
+                    for (const [key, values] of browserByKey) {
                         if (pendingKeys.has(key)) {
                             continue;
                         }
-                        const currentValue = currentParams.get(key);
-                        if (currentValue !== value) {
-                            currentParams.set(key, value);
+                        const currentValues = currentParams.getAll(key);
+                        if (
+                            currentValues.length !== values.length ||
+                            !currentValues.every((v, i) => v === values[i])
+                        ) {
+                            currentParams.delete(key);
+                            values.forEach((v) => currentParams.append(key, v));
                         }
                     }
 
@@ -488,14 +500,15 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 }
 
                 // Merge shared pending state (from any table instance for
-                // this URL) with this table's own pending changes and the
-                // current params. Each visit carries the full merged set so
-                // rapid successive visits compose correctly even when the
-                // browser URL lags behind.
+                // this URL) with this table's new params. Each visit carries
+                // the full merged set so rapid successive visits compose
+                // correctly even when the browser URL lags behind. Pending
+                // state lives only in the shared map so that a successful
+                // visit from any table instance acknowledges it for all
+                // tables sharing the endpoint.
                 const sharedPending = pendingEndpointParamsByUrl.get(url) ?? {};
                 pendingEndpointParams = {
                     ...sharedPending,
-                    ...pendingEndpointParamsRef.current,
                     ...params,
                 };
                 pendingEndpointParamsByUrl.set(url, pendingEndpointParams);
@@ -505,9 +518,17 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             Object.entries(pendingEndpointParams ?? params).forEach(([key, value]) => {
                 // Remove any leftover scalar or array form of this key so
                 // multi-value filters (`filters[col][]=a&filters[col][]=b`) are
-                // written correctly and can be fully cleared.
-                currentParams.delete(key);
-                currentParams.delete(`${key}[]`);
+                // written correctly and can be fully cleared. Also remove
+                // indexed array entries (`filters[col][0]`, `filters[col][1]`)
+                // so clearing a filter fully removes all its values.
+                const indexedPrefix = `${key}[`;
+                const keysToDelete: string[] = [key, `${key}[]`];
+                for (const existingKey of currentParams.keys()) {
+                    if (existingKey.startsWith(indexedPrefix)) {
+                        keysToDelete.push(existingKey);
+                    }
+                }
+                keysToDelete.forEach((k) => currentParams.delete(k));
 
                 if (Array.isArray(value)) {
                     value.forEach((item) => currentParams.append(`${key}[]`, String(item as string)));
@@ -520,7 +541,6 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             // parameters stay cleared and unrelated state survives pagination.
             if (url) {
                 endpointQueryRef.current = currentParams;
-                pendingEndpointParamsRef.current = pendingEndpointParams;
             }
 
             const {
@@ -551,10 +571,10 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     onFinish?.();
                 },
                 onSuccess: () => {
-                    // An earlier response must not release a newer visit's changes.
-                    if (pendingEndpointParamsRef.current === pendingEndpointParams && pendingEndpointParams) {
-                        pendingEndpointParamsRef.current = null;
-                    }
+                    // A successful visit acknowledges the pending state it
+                    // carried. Only clear the shared map if no newer visit
+                    // has overwritten it, so a later table's visit still
+                    // sees the most recent pending state.
                     if (url && pendingEndpointParams) {
                         const currentShared = pendingEndpointParamsByUrl.get(url);
                         if (
