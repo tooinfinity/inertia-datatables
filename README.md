@@ -162,6 +162,7 @@ When a key is set, every DataTable-owned query parameter is namespaced under it:
 - **Browser history:** Back/forward navigation restores every mounted table's state from its namespaced parameters.
 - **Configuration:** Each table's response includes its own namespaced `config.query_keys`, so the frontend serializes URLs to match the backend's parsing.
 - **Duplicate keys:** Two tables sharing the same key share state by design. Keys must be unique per page.
+- **Reserved keys:** A table key cannot match a global query-parameter name (`page`, `per_page`, `search`, `searches`, `sort`, `filters`). A namespaced key resolves through `$request->query($key)`, so reusing a global name would make a top-level URL parameter both a scalar (unkeyed table) and an array (keyed table), which PHP's query parser cannot represent. Choose a distinct key such as `users` or `posts`.
 
 ## Backend Usage
 

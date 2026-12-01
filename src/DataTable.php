@@ -195,6 +195,10 @@ final readonly class DataTable
             throw new InvalidArgumentException('DataTable key must be a non-empty string without dots, spaces, or brackets.');
         }
 
+        if (in_array($key, self::reservedTableKeys(), true)) {
+            throw new InvalidArgumentException('DataTable key cannot be a reserved global query-parameter name: page, per_page, search, searches, sort, or filters.');
+        }
+
         return new self(
             query: $this->query,
             columns: $this->columns,
@@ -226,6 +230,29 @@ final readonly class DataTable
         $processor = new QueryProcessor($this->columns, $this->exposeAll, $this->responseKeys, tableKey: $this->key);
 
         return $processor->process($this->query, $request, $this->defaultSortColumn, $this->defaultSortDirection, $this->perPage);
+    }
+
+    /**
+     * Global query-parameter base names that cannot be used as a table key.
+     *
+     * A namespaced key emits `key[page]`-style parameters, and the backend
+     * resolves them through `$request->query($key)`, which returns a sub-array
+     * keyed by the base names. Reusing a global name as a table key would make
+     * a top-level query parameter both a scalar (unkeyed table) and an array
+     * (keyed table) in the same URL, which PHP's query parser cannot represent.
+     *
+     * @return array<string>
+     */
+    private static function reservedTableKeys(): array
+    {
+        return [
+            'page',
+            'per_page',
+            'search',
+            'searches',
+            'sort',
+            'filters',
+        ];
     }
 
     /**

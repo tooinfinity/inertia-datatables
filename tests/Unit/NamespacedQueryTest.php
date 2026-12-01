@@ -85,6 +85,13 @@ describe('namespaced query parsing', function (): void {
             ->toThrow(InvalidArgumentException::class);
     });
 
+    it('rejects table keys matching reserved global query-parameter names', function (): void {
+        foreach (['page', 'per_page', 'search', 'searches', 'sort', 'filters'] as $reserved) {
+            expect(fn (): DataTable => DataTable::query(User::query())->key($reserved))
+                ->toThrow(InvalidArgumentException::class);
+        }
+    });
+
     it('accepts simple table keys', function (): void {
         $table = DataTable::query(User::query())->key('users');
         expect($table)->toBeInstanceOf(DataTable::class);
