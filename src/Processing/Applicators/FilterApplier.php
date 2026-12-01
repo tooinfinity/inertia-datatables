@@ -99,6 +99,10 @@ final readonly class FilterApplier
 
             // Reject nested arrays and non-scalar values before option
             // validation, reusing the same rejection reasons as sanitization.
+            if (! array_is_list($value)) {
+                throw InvalidFilterException::invalidValue($column->name, 'Nested arrays are not allowed')->forRequest();
+            }
+
             foreach ($value as $item) {
                 if (is_array($item)) {
                     throw InvalidFilterException::invalidValue($column->name, 'Nested arrays are not allowed')->forRequest();

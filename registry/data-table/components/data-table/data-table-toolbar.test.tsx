@@ -88,23 +88,33 @@ vi.mock('@/components/ui/dropdown-menu', () => {
             children,
             checked = false,
             onCheckedChange,
+            onSelect,
             ...props
         }: {
             children?: React.ReactNode;
             checked?: boolean;
             onCheckedChange?: (checked: boolean) => void;
-        } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children'>) => (
-            <div
-                {...props}
-                role="menuitemcheckbox"
-                aria-checked={checked}
-                onClick={() => {
-                    onCheckedChange?.(!checked);
-                }}
-            >
-                {children}
-            </div>
-        ),
+            onSelect?: (event: Event) => void;
+        } & Omit<React.HTMLAttributes<HTMLDivElement>, 'children' | 'onSelect'>) => {
+            const ctx = React.useContext(DropdownMenuContext);
+            return (
+                <div
+                    {...props}
+                    role="menuitemcheckbox"
+                    aria-checked={checked}
+                    onClick={() => {
+                        const selectEvent = new Event('select', { cancelable: true });
+                        onSelect?.(selectEvent);
+                        onCheckedChange?.(!checked);
+                        if (!selectEvent.defaultPrevented) {
+                            ctx.onOpenChange?.(false);
+                        }
+                    }}
+                >
+                    {children}
+                </div>
+            );
+        },
     };
 });
 
@@ -182,6 +192,39 @@ describe('DataTableToolbar multi_select filter', () => {
         // Deselect Published only.
         fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Published/ }));
         expect(lastCall()).toEqual(['status', ['draft', 'archived']]);
+    });
+
+    it('emits undefined when the last selected option is deselected', () => {
+        const { lastCall } = renderMultiSelectChip(['draft']);
+
+        fireEvent.click(screen.getByRole('button', { name: /Status/ }));
+        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Draft/ }));
+
+        expect(lastCall()).toEqual(['status', undefined]);
+    });
+
+    it('keeps the dropdown open when toggling multi_select checkboxes', () => {
+        const { container } = render(
+            <DataTableFilterChip
+                columnId="status"
+                label="Status"
+                filterValue={[]}
+                searchValue=""
+                filterType="multi_select"
+                filterOptions={multiSelectOptions}
+                canSearch={false}
+                canFilter
+                onFilterChange={noop}
+                onColumnSearchChange={noop}
+                onClearFilter={noop}
+            />
+        );
+
+        fireEvent.click(screen.getByRole('button', { name: /Status/ }));
+        expect(container.querySelector('[data-open="true"]')).not.toBeNull();
+
+        fireEvent.click(screen.getByRole('menuitemcheckbox', { name: /Draft/ }));
+        expect(container.querySelector('[data-open="true"]')).not.toBeNull();
     });
 });
 

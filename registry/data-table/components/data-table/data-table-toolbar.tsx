@@ -132,12 +132,10 @@ export function DataTableFilterChip({
                 onFilterChange(columnId, [value]);
             }
         } else if (Array.isArray(filterValue)) {
-            onFilterChange(
-                columnId,
-                filterValue.filter((member) => !filterValueMatches(member, value)),
-            );
+            const next = filterValue.filter((member) => !filterValueMatches(member, value));
+            onFilterChange(columnId, next.length > 0 ? next : undefined);
         } else {
-            onFilterChange(columnId, []);
+            onFilterChange(columnId, undefined);
         }
         // Intentionally do not close the menu: multi-selection toggles should
         // keep the dropdown open until the user explicitly closes it.
@@ -268,6 +266,7 @@ export function DataTableFilterChip({
                             <DropdownMenuCheckboxItem
                                 key={option.value}
                                 checked={filterValueMatches(filterValue, option.value)}
+                                onSelect={(event) => event.preventDefault()}
                                 onCheckedChange={(checked) => {
                                     handleMultiSelectCheckboxChange(option.value, checked);
                                 }}

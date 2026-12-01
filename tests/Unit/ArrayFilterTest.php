@@ -330,6 +330,14 @@ describe('QueryProcessor: multi_select filter application', function (): void {
             ->toThrow(InvalidFilterException::class, 'Nested arrays are not allowed');
     });
 
+    it('rejects associative arrays for multi_select', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['unexpected' => 'active'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+            ->toThrow(InvalidFilterException::class, 'Nested arrays are not allowed');
+    });
+
     it('rejects non-scalar values in multi_select arrays', function () use ($processor): void {
         $filters = new FilterCollection([new Filter('status', ['active', new stdClass])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
