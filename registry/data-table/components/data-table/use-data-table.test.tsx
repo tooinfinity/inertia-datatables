@@ -3278,5 +3278,116 @@ describe('namespaced multi-table query state', () => {
         expect(usersResult!.state.perPage).toBe(50);
         expect(usersResult!.state.search).toBe('john');
     });
+
+    it('keeps both tables independent when sharing an explicit URL', () => {
+        global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/dashboard',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                url: '/dashboard',
+                dataPropName: 'posts',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // Update users to page 2.
+        act(() => usersResult!.handlePageChange(2));
+
+        const usersPage2Calls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
+            (call): call is [string, unknown] =>
+                typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=2')
+        );
+        expect(usersPage2Calls.length).toBeGreaterThan(0);
+        const usersUrl = usersPage2Calls[usersPage2Calls.length - 1][0];
+        expect(usersUrl).toContain('users%5Bpage%5D=2');
+        expect(usersUrl).toContain('posts%5Bpage%5D=1');
+        expect((usersPage2Calls[0][1] as Record<string, unknown>).only).toEqual(['users']);
+
+        // Simulate the browser URL updating after users' visit.
+        const usersQuery = usersUrl.split('?')[1];
+        global.location.search = usersQuery ? '?' + usersQuery : '';
+
+        // Update posts to page 2 — users' page=2 must survive.
+        act(() => postsResult!.handlePageChange(2));
+
+        const postsPage2Calls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
+            (call): call is [string, unknown] =>
+                typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=2')
+        );
+        expect(postsPage2Calls.length).toBeGreaterThan(0);
+        const postsUrl = postsPage2Calls[postsPage2Calls.length - 1][0];
+        expect(postsUrl).toContain('posts%5Bpage%5D=2');
+        expect(postsUrl).toContain('users%5Bpage%5D=2');
+        expect((postsPage2Calls[0][1] as Record<string, unknown>).only).toEqual(['posts']);
+    });
+
+    it('keeps both tables independent when update order is reversed on an explicit URL', () => {
+        global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({ data: usersData, url: '/dashboard' });
+            postsResult = useDataTable({ data: postsData, url: '/dashboard' });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // Update posts first, then users.
+        act(() => postsResult!.handlePageChange(3));
+        const postsFirstUrl = ((router.visit as ReturnType<typeof vi.fn>).mock.calls.at(-1) as [
+            string,
+            unknown,
+        ])[0];
+        expect(postsFirstUrl).toContain('posts%5Bpage%5D=3');
+        expect(postsFirstUrl).toContain('users%5Bpage%5D=1');
+
+        global.location.search = postsFirstUrl.split('?')[1]
+            ? '?' + postsFirstUrl.split('?')[1]
+            : '';
+
+        act(() => usersResult!.handlePageChange(4));
+        const usersSecondUrl = ((router.visit as ReturnType<typeof vi.fn>).mock.calls.at(-1) as [
+            string,
+            unknown,
+        ])[0];
+        expect(usersSecondUrl).toContain('users%5Bpage%5D=4');
+        expect(usersSecondUrl).toContain('posts%5Bpage%5D=3');
+    });
+
+    it('preserves unrelated query parameters across explicit-URL updates', () => {
+        global.location.search = '?theme=dark&locale=en&users%5Bpage%5D=1';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({ data: usersData, url: '/dashboard' });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => usersResult!.handlePageChange(2));
+
+        const usersPage2Calls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
+            (call): call is [string, unknown] =>
+                typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=2')
+        );
+        expect(usersPage2Calls.length).toBeGreaterThan(0);
+        const url = usersPage2Calls[usersPage2Calls.length - 1][0];
+        expect(url).toContain('users%5Bpage%5D=2');
+        expect(url).toContain('theme=dark');
+        expect(url).toContain('locale=en');
+    });
 });
 

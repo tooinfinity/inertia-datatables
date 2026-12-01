@@ -420,13 +420,21 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     endpointUrlRef.current = url;
                 }
                 // Merge the live browser query so updates preserve other
-                // tables' namespaced parameters and unrelated parameters. This
-                // table's own keys are overwritten below.
+                // tables' namespaced parameters and unrelated parameters.
+                // The live browser URL is authoritative: a cached copy of
+                // another table's state must never override newer browser
+                // state. Repeated keys (e.g. multi-value filters) are
+                // preserved by deleting then re-appending every value.
                 const browserParams = new URLSearchParams(window.location.search);
+                const browserByKey = new Map<string, string[]>();
                 for (const [key, value] of browserParams) {
-                    if (!endpointQueryRef.current!.has(key)) {
-                        endpointQueryRef.current!.set(key, value);
-                    }
+                    const values = browserByKey.get(key) ?? [];
+                    values.push(value);
+                    browserByKey.set(key, values);
+                }
+                for (const [key, values] of browserByKey) {
+                    endpointQueryRef.current!.delete(key);
+                    values.forEach((v) => endpointQueryRef.current!.append(key, v));
                 }
                 currentParams = new URLSearchParams(endpointQueryRef.current!.toString());
             } else {
