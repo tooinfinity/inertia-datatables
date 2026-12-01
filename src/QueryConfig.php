@@ -85,19 +85,40 @@ final readonly class QueryConfig
     }
 
     /**
+     * Resolves the effective query-string key for a single parameter, applying
+     * the table namespace when a table key is provided.
+     *
+     * A keyed table emits `users[page]` instead of the global `page`, so
+     * multiple DataTables on the same Inertia page never collide. When no
+     * table key is provided the global key is returned unchanged.
+     *
+     * @param  string  $baseKey  The configured global query key (e.g. `page`).
+     * @param  string|null  $tableKey  The stable table instance key, or null for global keys.
+     */
+    public function keyFor(string $baseKey, ?string $tableKey = null): string
+    {
+        return $tableKey !== null ? "{$tableKey}[{$baseKey}]" : $baseKey;
+    }
+
+    /**
      * The effective query-string key names the frontend must emit.
      *
+     * When a table key is provided every key is namespaced under it
+     * (`users[page]`, `users[searches]`, …), otherwise the global keys
+     * are returned unchanged for backward compatibility.
+     *
+     * @param  string|null  $tableKey  The stable table instance key, or null for global keys.
      * @return array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}
      */
-    public function toQueryKeys(): array
+    public function toQueryKeys(?string $tableKey = null): array
     {
         return [
-            'page' => $this->page,
-            'per_page' => $this->perPage,
-            'search' => $this->search,
-            'searches' => $this->searches,
-            'sort' => $this->sort,
-            'filters' => $this->filters,
+            'page' => $this->keyFor($this->page, $tableKey),
+            'per_page' => $this->keyFor($this->perPage, $tableKey),
+            'search' => $this->keyFor($this->search, $tableKey),
+            'searches' => $this->keyFor($this->searches, $tableKey),
+            'sort' => $this->keyFor($this->sort, $tableKey),
+            'filters' => $this->keyFor($this->filters, $tableKey),
         ];
     }
 

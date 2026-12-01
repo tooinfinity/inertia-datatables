@@ -3162,3 +3162,121 @@ describe('useDataTable', () => {
         });
     });
 });
+
+describe('namespaced multi-table query state', () => {
+    beforeEach(() => {
+        vi.clearAllMocks();
+        vi.useFakeTimers();
+        global.location.search = '';
+    });
+
+    afterEach(() => {
+        vi.useRealTimers();
+    });
+
+    const namespacedConfig = (prefix: string) => ({
+        debounce: 300,
+        per_page_options: [10, 25, 50, 100],
+        query_keys: {
+            page: `${prefix}[page]`,
+            per_page: `${prefix}[per_page]`,
+            search: `${prefix}[search]`,
+            searches: `${prefix}[searches]`,
+            sort: `${prefix}[sort]`,
+            filters: `${prefix}[filters]`,
+        },
+    });
+
+    // Stable data references so the component does not re-render infinitely.
+    const usersData = createMockData({ config: namespacedConfig('users') });
+    const postsData = createMockData({ config: namespacedConfig('posts') });
+
+    const hydratedUsersData = createMockData({
+        config: namespacedConfig('users'),
+        query: {
+            page: 3,
+            per_page: 50,
+            search: 'john',
+            sort: [{ column: 'name', direction: 'desc' }],
+            searches: [{ column: 'email', value: 'example' }],
+            filters: [{ column: 'status', value: 'active' }],
+        },
+    });
+
+    it('writes only its own namespaced params for each keyed table', () => {
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({ data: usersData });
+            postsResult = useDataTable({ data: postsData });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // Table 'users' searches john → only users[...] params in the URL.
+        act(() => usersResult!.handleSearchChange('john'));
+        vi.advanceTimersByTime(300);
+
+        const usersSearchCalls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
+            (call): call is [string, unknown] =>
+                typeof call[0] === 'string' && call[0].includes('users%5Bsearch%5D=john')
+        );
+        expect(usersSearchCalls.length).toBeGreaterThan(0);
+        usersSearchCalls.forEach(([url]) => {
+            expect(url).toContain('users%5Bsearch%5D=john');
+            expect(url).not.toContain('posts%5B');
+        });
+
+        // Table 'posts' searches doe → only posts[...] params in the URL.
+        act(() => postsResult!.handleSearchChange('doe'));
+        vi.advanceTimersByTime(300);
+
+        const postsSearchCalls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
+            (call): call is [string, unknown] =>
+                typeof call[0] === 'string' && call[0].includes('posts%5Bsearch%5D=doe')
+        );
+        expect(postsSearchCalls.length).toBeGreaterThan(0);
+        postsSearchCalls.forEach(([url]) => {
+            expect(url).toContain('posts%5Bsearch%5D=doe');
+            expect(url).not.toContain('users%5B');
+        });
+    });
+
+    it('preserves the other table namespaced params from the current URL', () => {
+        global.location.search = '?users%5Bsearch%5D=john&users%5Bpage%5D=1';
+
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            postsResult = useDataTable({ data: postsData });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => postsResult!.handlePageChange(2));
+
+        const postsPageCalls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
+            (call): call is [string, unknown] =>
+                typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=2')
+        );
+        expect(postsPageCalls.length).toBeGreaterThan(0);
+        const lastUrl = postsPageCalls[postsPageCalls.length - 1][0];
+        expect(lastUrl).toContain('users%5Bsearch%5D=john');
+        expect(lastUrl).toContain('users%5Bpage%5D=1');
+        expect(lastUrl).toContain('posts%5Bpage%5D=2');
+    });
+
+    it('initializes state from namespaced server query state', () => {
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            usersResult = useDataTable({ data: hydratedUsersData });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        expect(usersResult!.state.page).toBe(3);
+        expect(usersResult!.state.perPage).toBe(50);
+        expect(usersResult!.state.search).toBe('john');
+    });
+});
+

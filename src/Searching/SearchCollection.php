@@ -32,12 +32,25 @@ final readonly class SearchCollection implements Countable, IteratorAggregate, J
 
     public static function fromRequest(Request $request, string $searchParameter): self
     {
+        return self::fromArray($request->query(), $searchParameter);
+    }
+
+    /**
+     * Parses column searches from an already-resolved query sub-array.
+     *
+     * This is used for namespaced table state where `$request->query($tableKey)`
+     * returns the table's sub-array (e.g. `['searches' => ['name' => 'john']]`).
+     *
+     * @param  array<array-key, mixed>  $data  The resolved query sub-array.
+     * @param  string  $searchParameter  The configured searches key (e.g. `searches`).
+     */
+    public static function fromArray(array $data, string $searchParameter): self
+    {
         $searches = [];
-        $queryData = $request->query();
 
         // Handle array format: searches[name]=john&searches[email]=example
-        if (isset($queryData[$searchParameter]) && is_array($queryData[$searchParameter])) {
-            foreach ($queryData[$searchParameter] as $column => $value) {
+        if (isset($data[$searchParameter]) && is_array($data[$searchParameter])) {
+            foreach ($data[$searchParameter] as $column => $value) {
                 if (! is_string($column) || ! is_string($value) || $value === '') {
                     continue;
                 }
@@ -48,7 +61,7 @@ final readonly class SearchCollection implements Countable, IteratorAggregate, J
         // Handle bracket notation in keys: search[name]=john
         $prefix = $searchParameter.'[';
 
-        foreach ($queryData as $key => $value) {
+        foreach ($data as $key => $value) {
             if (! is_string($key) || ! str_starts_with($key, $prefix) || ! str_ends_with($key, ']')) {
                 continue;
             }

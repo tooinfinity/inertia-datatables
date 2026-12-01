@@ -22,7 +22,7 @@ final readonly class DataTableRequest implements JsonSerializable
         public bool $perPageProvided = true,
     ) {}
 
-    public static function fromRequest(Request $request, ?QueryConfig $queryConfig = null): self
+    public static function fromRequest(Request $request, ?QueryConfig $queryConfig = null, ?string $tableKey = null): self
     {
         $queryConfig ??= QueryConfig::fromConfig();
 
@@ -31,32 +31,41 @@ final readonly class DataTableRequest implements JsonSerializable
         /** @var int $maxPerPage */
         $maxPerPage = config('inertia-datatables.max_per_page', 100);
 
-        $perPageQuery = $request->query($queryConfig->perPage);
+        // Resolve the parameter source: a namespaced table sub-array when a
+        // table key is provided, otherwise the full request query (existing
+        // global-key behavior). Laravel parses `?users[page]=2` into a nested
+        // array, so `$request->query('users')` returns the table's sub-array.
+        /** @var array<string, mixed> $source */
+        $source = $tableKey !== null
+            ? ($request->query($tableKey) ?? [])
+            : $request->query();
+
+        $perPageQuery = $source[$queryConfig->perPage] ?? null;
         $perPageProvided = is_scalar($perPageQuery);
         $perPage = max(1, min(
             $maxPerPage,
             is_scalar($perPageQuery) ? (int) $perPageQuery : $defaultPerPage,
         ));
 
-        $pageQuery = $request->query($queryConfig->page);
+        $pageQuery = $source[$queryConfig->page] ?? null;
         $page = max(1, is_scalar($pageQuery) ? (int) $pageQuery : 1);
 
-        $searchQuery = $request->query($queryConfig->search);
+        $searchQuery = $source[$queryConfig->search] ?? null;
         $search = is_scalar($searchQuery) ? (string) $searchQuery : '';
         $search = self::sanitizeSearch($search, $queryConfig->maxSearchLength);
 
-        $sortQuery = $request->query($queryConfig->sort);
+        $sortQuery = $source[$queryConfig->sort] ?? null;
         $sorts = SortCollection::fromQueryString(
             is_scalar($sortQuery) ? (string) $sortQuery : '',
         );
         $sorts = $sorts->limit($queryConfig->maxSorts);
 
-        $searches = SearchCollection::fromRequest($request, $queryConfig->searches);
+        $searches = SearchCollection::fromArray($source, $queryConfig->searches);
         $searches = $searches->limit($queryConfig->maxSearches);
         $searches = $searches->sanitizeValues($queryConfig->maxFilterValueLength);
 
-        $filters = FilterCollection::fromRequest(
-            $request,
+        $filters = FilterCollection::fromArray(
+            $source,
             $queryConfig->filters,
             $queryConfig->maxFilterValues,
             $queryConfig->maxFilterValueLength

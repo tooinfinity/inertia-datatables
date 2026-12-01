@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTable;
@@ -432,4 +433,102 @@ it('returns columns metadata with capabilities', function (): void {
     expect($statusColumn['searchable'])->toBeFalse();
     expect($statusColumn['sortable'])->toBeTrue();
     expect($statusColumn['filterable'])->toBeTrue();
+});
+
+it('handles namespaced query parameters for a keyed table', function (): void {
+    Route::get('/test-keyed-users', function () {
+        $table = DataTable::query(User::query())
+            ->key('users')
+            ->columns([
+                Column::make('name')->searchable()->sortable(),
+                Column::make('email')->searchable()->sortable(),
+                Column::make('status')->filterable()->sortable(),
+            ]);
+
+        return response()->json($table->handle()->toArray());
+    });
+
+    createUser(['name' => 'John Doe', 'email' => 'john@example.com', 'status' => 'active']);
+    createUser(['name' => 'Jane Smith', 'email' => 'jane@example.com', 'status' => 'inactive']);
+
+    $response = $this->get('/test-keyed-users?users[page]=1&users[per_page]=25&users[search]=john&users[sort]=-name&users[searches][email]=example&users[filters][status]=active');
+
+    $response->assertOk();
+    expect($response->json('query.page'))->toBe(1);
+    expect($response->json('query.per_page'))->toBe(25);
+    expect($response->json('query.search'))->toBe('john');
+    expect($response->json('query.sort.0.column'))->toBe('name');
+    expect($response->json('query.sort.0.direction'))->toBe('desc');
+    expect($response->json('query.searches.0.column'))->toBe('email');
+    expect($response->json('query.searches.0.value'))->toBe('example');
+    expect($response->json('query.filters.0.column'))->toBe('status');
+    expect($response->json('query.filters.0.value'))->toBe('active');
+    expect($response->json('config.query_keys.page'))->toBe('users[page]');
+    expect($response->json('config.query_keys.search'))->toBe('users[search]');
+    expect($response->json('config.query_keys.filters'))->toBe('users[filters]');
+});
+
+it('keeps two keyed tables independent on the same endpoint', function (): void {
+    Route::get('/test-two-tables', function () {
+        $columns = [
+            Column::make('name')->searchable()->sortable(),
+            Column::make('email')->searchable()->sortable(),
+            Column::make('status')->filterable()->sortable(),
+        ];
+
+        $users = DataTable::query(User::query())
+            ->key('users')
+            ->columns($columns);
+
+        $posts = DataTable::query(User::query())
+            ->key('posts')
+            ->columns($columns);
+
+        return response()->json([
+            'users' => $users->handle()->toArray(),
+            'posts' => $posts->handle()->toArray(),
+        ]);
+    });
+
+    createUser(['name' => 'John Doe', 'email' => 'john@example.com', 'status' => 'active']);
+    createUser(['name' => 'Jane Smith', 'email' => 'jane@example.com', 'status' => 'inactive']);
+    createUser(['name' => 'Bob Wilson', 'email' => 'bob@example.com', 'status' => 'active']);
+
+    // Table 'users' searches john; table 'posts' searches zzz_nonexistent (matches nobody).
+    $response = $this->get('/test-two-tables?users[search]=john&posts[search]=zzz_nonexistent');
+
+    $response->assertOk();
+    expect($response->json('users.query.search'))->toBe('john');
+    expect($response->json('users.meta.total'))->toBe(1);
+    expect($response->json('users.data.0.name'))->toBe('John Doe');
+    expect($response->json('posts.query.search'))->toBe('zzz_nonexistent');
+    expect($response->json('posts.meta.total'))->toBe(0);
+    expect($response->json('posts.data'))->toBe([]);
+
+    // Each table receives its own namespaced query-key configuration.
+    expect($response->json('users.config.query_keys.page'))->toBe('users[page]');
+    expect($response->json('posts.config.query_keys.page'))->toBe('posts[page]');
+    expect($response->json('users.config.query_keys.search'))->toBe('users[search]');
+    expect($response->json('posts.config.query_keys.search'))->toBe('posts[search]');
+});
+
+it('preserves unrelated top-level parameters alongside namespaced table state', function (): void {
+    Route::get('/test-keyed-unrelated', function () {
+        $table = DataTable::query(User::query())
+            ->key('users')
+            ->columns([
+                Column::make('name')->searchable()->sortable(),
+            ]);
+
+        return response()->json($table->handle()->toArray());
+    });
+
+    createUser(['name' => 'John Doe']);
+
+    $response = $this->get('/test-keyed-unrelated?theme=dark&users[page]=2&users[search]=john&locale=en');
+
+    $response->assertOk();
+    expect($response->json('query.page'))->toBe(2);
+    expect($response->json('query.search'))->toBe('john');
+    expect($response->json('meta.total'))->toBe(1);
 });

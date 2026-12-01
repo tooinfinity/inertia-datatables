@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Traits\Conditionable;
+use InvalidArgumentException;
 use TooInfinity\InertiaDataTables\Exceptions\DuplicateColumnException;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
 use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
@@ -23,6 +24,7 @@ final readonly class DataTable
      * @param  EloquentBuilder<TModel>|QueryBuilder  $query
      * @param  array<int, Column>  $columns
      * @param  array<int, string>  $responseKeys
+     * @param  string|null  $key  Stable table instance key for namespaced query state.
      */
     private function __construct(
         private EloquentBuilder|QueryBuilder $query,
@@ -32,6 +34,7 @@ final readonly class DataTable
         private ?int $perPage = null,
         private bool $exposeAll = false,
         private array $responseKeys = [],
+        private ?string $key = null,
     ) {}
 
     /**
@@ -61,6 +64,7 @@ final readonly class DataTable
             perPage: $this->perPage,
             exposeAll: $this->exposeAll,
             responseKeys: $this->responseKeys,
+            key: $this->key,
         );
 
         if ($newTable->defaultSortColumn !== null) {
@@ -88,6 +92,7 @@ final readonly class DataTable
             perPage: $this->perPage,
             exposeAll: $this->exposeAll,
             responseKeys: $this->responseKeys,
+            key: $this->key,
         );
 
         if ($newTable->columns !== []) {
@@ -110,6 +115,7 @@ final readonly class DataTable
             perPage: $perPage,
             exposeAll: $this->exposeAll,
             responseKeys: $this->responseKeys,
+            key: $this->key,
         );
     }
 
@@ -128,6 +134,7 @@ final readonly class DataTable
             perPage: $this->perPage,
             exposeAll: true,
             responseKeys: $this->responseKeys,
+            key: $this->key,
         );
     }
 
@@ -146,6 +153,7 @@ final readonly class DataTable
             perPage: $this->perPage,
             exposeAll: $this->exposeAll,
             responseKeys: [...$this->responseKeys, $column],
+            key: $this->key,
         );
     }
 
@@ -165,6 +173,37 @@ final readonly class DataTable
             perPage: $this->perPage,
             exposeAll: $this->exposeAll,
             responseKeys: [...$this->responseKeys, ...$columns],
+            key: $this->key,
+        );
+    }
+
+    /**
+     * Assign a stable key to this DataTable instance for namespaced query state.
+     *
+     * When set, the table's URL query parameters are namespaced under the key
+     * (e.g. `users[page]` instead of `page`), allowing multiple DataTables on
+     * the same Inertia page to maintain independent query state. Keys must be
+     * unique per page; two tables sharing a key share state by design.
+     *
+     * Omitting a key preserves the existing global query-parameter behavior.
+     *
+     * @return self<TModel>
+     */
+    public function key(string $key): self
+    {
+        if ($key === '') {
+            throw new InvalidArgumentException('DataTable key must be a non-empty string.');
+        }
+
+        return new self(
+            query: $this->query,
+            columns: $this->columns,
+            defaultSortColumn: $this->defaultSortColumn,
+            defaultSortDirection: $this->defaultSortDirection,
+            perPage: $this->perPage,
+            exposeAll: $this->exposeAll,
+            responseKeys: $this->responseKeys,
+            key: $key,
         );
     }
 
@@ -173,10 +212,18 @@ final readonly class DataTable
      */
     public function handle(?DataTableRequest $request = null): DataTableResult
     {
+        // When the table is keyed and no explicit request is supplied, build a
+        // table-scoped request from the namespaced query parameters so this
+        // table never reads or overwrites another table's state. Unkeyed tables
+        // keep using the shared request binding unchanged.
+        if (! $request instanceof DataTableRequest && $this->key !== null) {
+            $request = DataTableRequest::fromRequest(request(), null, $this->key);
+        }
+
         $request ??= app(DataTableRequest::class);
 
         /** @var QueryProcessor<TModel> $processor */
-        $processor = new QueryProcessor($this->columns, $this->exposeAll, $this->responseKeys);
+        $processor = new QueryProcessor($this->columns, $this->exposeAll, $this->responseKeys, tableKey: $this->key);
 
         return $processor->process($this->query, $request, $this->defaultSortColumn, $this->defaultSortDirection, $this->perPage);
     }

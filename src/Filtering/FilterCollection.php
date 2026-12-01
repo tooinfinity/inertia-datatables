@@ -37,8 +37,23 @@ final readonly class FilterCollection implements Countable, IteratorAggregate, J
      */
     public static function fromRequest(Request $request, string $filterParameter, int $maxValues = 20, int $maxValueLength = 500): self
     {
+        return self::fromArray($request->query(), $filterParameter, $maxValues, $maxValueLength);
+    }
+
+    /**
+     * Parses filters from an already-resolved query sub-array.
+     *
+     * This is used for namespaced table state where `$request->query($tableKey)`
+     * returns the table's sub-array (e.g. `['filters' => ['status' => 'active']]`).
+     *
+     * @param  array<array-key, mixed>  $data  The resolved query sub-array.
+     * @param  int  $maxValues  Maximum number of values allowed in a single filter array
+     * @param  int  $maxValueLength  Maximum length of each string value
+     */
+    public static function fromArray(array $data, string $filterParameter, int $maxValues = 20, int $maxValueLength = 500): self
+    {
         $filters = [];
-        $filtersInput = $request->query($filterParameter, []);
+        $filtersInput = $data[$filterParameter] ?? [];
 
         if (! is_array($filtersInput)) {
             return new self;

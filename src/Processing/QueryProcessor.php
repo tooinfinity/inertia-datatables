@@ -35,9 +35,12 @@ final readonly class QueryProcessor
 
     private ValueComputer $valueComputer;
 
+    private ?string $tableKey;
+
     /**
      * @param  array<int, Column>  $columns
      * @param  array<int, string>  $responseKeys
+     * @param  string|null  $tableKey  Stable table instance key for namespaced query state.
      */
     public function __construct(
         private array $columns,
@@ -49,7 +52,9 @@ final readonly class QueryProcessor
         ?SearchApplier $searchApplier = null,
         ?SortApplier $sortApplier = null,
         ?ValueComputer $valueComputer = null,
+        ?string $tableKey = null,
     ) {
+        $this->tableKey = $tableKey ?? null;
         $this->registry = $registry ?? new ColumnRegistry($this->columns, $this->responseKeys);
         $this->relations = $relations ?? new RelationResolver;
         $this->searchApplier = $searchApplier ?? new SearchApplier($this->registry, $this->relations);
@@ -146,7 +151,7 @@ final readonly class QueryProcessor
         return [
             'debounce' => $debounce,
             'per_page_options' => $this->resolvePerPageOptions($perPage, $maxPerPage),
-            'query_keys' => QueryConfig::fromConfig()->toQueryKeys(),
+            'query_keys' => QueryConfig::fromConfig()->toQueryKeys($this->tableKey),
         ];
     }
 

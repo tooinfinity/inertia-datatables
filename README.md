@@ -118,6 +118,51 @@ Developer misconfiguration remains an exception. For example, an invalid `defaul
 
 To opt out of the package's request handling, set `handle_exceptions` to `false` in `config/inertia-datatables.php`. Laravel will then use its default exception rendering and reporting behavior.
 
+## Independent query state for multiple DataTables
+
+By default, every DataTable on a page shares the same global query parameters (`page`, `search`, `sort`, `filters`, …). This means two tables on the same Inertia page would overwrite each other's URL state.
+
+To opt in to independent state, assign a stable key to each table:
+
+```php
+// Backend
+$users = DataTable::query(User::query())
+    ->key('users')
+    ->columns([...])
+    ->handle();
+
+$posts = DataTable::query(Post::query())
+    ->key('posts')
+    ->columns([...])
+    ->handle();
+```
+
+```jsx
+// Frontend
+<DataTable data={users} key="users" dataPropName="users" />
+<DataTable data={posts} key="posts" dataPropName="posts" />
+```
+
+When a key is set, every DataTable-owned query parameter is namespaced under it:
+
+| Parameter | Global (unkeyed) | Namespaced (`key = "users"`) |
+|-----------|------------------|------------------------------|
+| Page | `page=2` | `users[page]=2` |
+| Page size | `per_page=50` | `users[per_page]=50` |
+| Global search | `search=john` | `users[search]=john` |
+| Column search | `searches[email]=example` | `users[searches][email]=example` |
+| Sorting | `sort=-name` | `users[sort]=-name` |
+| Filters | `filters[status]=active` | `users[filters][status]=active` |
+
+### Behavior
+
+- **Backward compatible:** Omitting `key` keeps the existing global query-parameter names unchanged.
+- **Isolated state:** Updating one table writes only its own namespaced parameters and never touches another table's parameters or unrelated URL parameters.
+- **Same endpoint:** Two tables sharing an endpoint but using different keys (and optionally different `dataPropName` values) maintain fully independent pagination, search, sorting, and filtering.
+- **Browser history:** Back/forward navigation restores every mounted table's state from its namespaced parameters.
+- **Configuration:** Each table's response includes its own namespaced `config.query_keys`, so the frontend serializes URLs to match the backend's parsing.
+- **Duplicate keys:** Two tables sharing the same key share state by design. Keys must be unique per page.
+
 ## Backend Usage
 
 ### With Eloquent Builder
