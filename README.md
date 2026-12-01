@@ -158,7 +158,7 @@ When a key is set, every DataTable-owned query parameter is namespaced under it:
 
 - **Backward compatible:** Omitting `key` keeps the existing global query-parameter names unchanged.
 - **Isolated state:** Updating one table writes only its own namespaced parameters and never touches another table's parameters or unrelated URL parameters.
-- **Same endpoint:** Two tables sharing an endpoint but using different keys (and optionally different `dataPropName` values) maintain fully independent pagination, search, sorting, and filtering.
+- **Same endpoint:** Tables sharing an endpoint maintain independent pagination, search, sorting, and filtering when they use distinct keys and distinct Inertia response props. Each table whose result is outside the default `data` prop must set `dataPropName` to its own response prop name.
 - **Browser history:** Back/forward navigation restores every mounted table's state from its namespaced parameters.
 - **Configuration:** Each table's response includes its own namespaced `config.query_keys`, so the frontend serializes URLs to match the backend's parsing.
 - **Duplicate keys:** Two tables sharing the same key share state by design. Keys must be unique per page.

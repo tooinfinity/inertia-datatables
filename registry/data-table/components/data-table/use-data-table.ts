@@ -162,6 +162,8 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     // time. When `url` is omitted the browser location is the source of truth,
     // so we only track state for explicit endpoints.
     const endpointQueryRef = useRef<URLSearchParams | null>(null);
+    const endpointBrowserKeysRef = useRef(new Set<string>());
+    const pendingEndpointParamsRef = useRef<Record<string, unknown> | null>(null);
     const endpointUrlRef = useRef<string | null>(null);
     // Track the last value sent to the server for each debounced field
     const lastSentRef = useRef<{
@@ -406,6 +408,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             // keep their related parameters. When `url` is omitted, the browser
             // location is the source of truth.
             let currentParams: URLSearchParams;
+            let pendingEndpointParams: Record<string, unknown> | null = null;
             if (url) {
                 if (endpointUrlRef.current !== url) {
                     // New endpoint: start from its own query parameters, then
@@ -417,6 +420,8 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                         initialData.query,
                         KEYS
                     );
+                    endpointBrowserKeysRef.current.clear();
+                    pendingEndpointParamsRef.current = null;
                     endpointUrlRef.current = url;
                 }
                 // Merge the live browser query so updates preserve other
@@ -432,15 +437,26 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     values.push(value);
                     browserByKey.set(key, values);
                 }
+                for (const key of endpointBrowserKeysRef.current) {
+                    if (!browserByKey.has(key)) {
+                        endpointQueryRef.current!.delete(key);
+                    }
+                }
+                endpointBrowserKeysRef.current = new Set(browserByKey.keys());
                 for (const [key, values] of browserByKey) {
                     endpointQueryRef.current!.delete(key);
                     values.forEach((v) => endpointQueryRef.current!.append(key, v));
                 }
                 currentParams = new URLSearchParams(endpointQueryRef.current!.toString());
+
+                // Replay this table's pending changes, including deletions,
+                // after reading the browser URL, which may still show the
+                // previous response. Each visit carries the full pending set.
+                pendingEndpointParams = { ...pendingEndpointParamsRef.current, ...params };
             } else {
                 currentParams = new URLSearchParams(window.location.search);
             }
-            Object.entries(params).forEach(([key, value]) => {
+            Object.entries(pendingEndpointParams ?? params).forEach(([key, value]) => {
                 // Remove any leftover scalar or array form of this key so
                 // multi-value filters (`filters[col][]=a&filters[col][]=b`) are
                 // written correctly and can be fully cleared.
@@ -458,6 +474,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             // parameters stay cleared and unrelated state survives pagination.
             if (url) {
                 endpointQueryRef.current = currentParams;
+                pendingEndpointParamsRef.current = pendingEndpointParams;
             }
 
             const {
@@ -488,6 +505,10 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     onFinish?.();
                 },
                 onSuccess: () => {
+                    // An earlier response must not release a newer visit's changes.
+                    if (pendingEndpointParamsRef.current === pendingEndpointParams && pendingEndpointParams) {
+                        pendingEndpointParamsRef.current = null;
+                    }
                     onSuccess?.();
                 },
                 onError: (errors: DataTableErrors) => {

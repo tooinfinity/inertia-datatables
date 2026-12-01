@@ -3331,6 +3331,79 @@ describe('namespaced multi-table query state', () => {
         expect((postsPage2Calls[0][1] as Record<string, unknown>).only).toEqual(['posts']);
     });
 
+    it('does not restore a posts search cleared between users visits', () => {
+        global.location.search = '?posts%5Bsearch%5D=old';
+        let usersResult: ReturnType<typeof useDataTable>;
+        let postsResult: ReturnType<typeof useDataTable>;
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/dashboard?scope=staff',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsWithSearch,
+                url: '/dashboard',
+                dataPropName: 'posts',
+            });
+            return null;
+        };
+        const postsWithSearch = {
+            ...postsData,
+            query: { ...postsData.query, search: 'old' },
+        };
+        const lastUrl = () =>
+            new URL(vi.mocked(router.visit).mock.calls.at(-1)![0] as string, 'http://localhost');
+        render(<TestWrapper />);
+
+        act(() => usersResult.handlePageChange(2));
+        expect(lastUrl().searchParams.get('posts[search]')).toBe('old');
+
+        act(() => postsResult.handleSearchChange(''));
+        act(() => vi.advanceTimersByTime(300));
+        expect(lastUrl().searchParams.has('posts[search]')).toBe(false);
+        global.location.search = lastUrl().search;
+
+        act(() => usersResult.handlePageChange(3));
+        expect(lastUrl().searchParams.has('posts[search]')).toBe(false);
+        expect(lastUrl().searchParams.get('scope')).toBe('staff');
+    });
+
+    it.each(['new', ''])('paginates with a pending users search of "%s"', (search) => {
+        global.location.search = '?users%5Bsearch%5D=old&posts%5Bsearch%5D=first';
+        const usersWithSearch = {
+            ...usersData,
+            query: { ...usersData.query, search: 'old' },
+        };
+        let usersResult: ReturnType<typeof useDataTable>;
+        const TestWrapper = () => {
+            usersResult = useDataTable({ data: usersWithSearch, url: '/dashboard' });
+            return null;
+        };
+        const lastCall = () => vi.mocked(router.visit).mock.calls.at(-1)!;
+        const lastParams = () => new URL(lastCall()[0] as string, 'http://localhost').searchParams;
+        render(<TestWrapper />);
+
+        act(() => usersResult.handleSearchChange(search));
+        act(() => vi.advanceTimersByTime(300));
+        expect(lastParams().get('users[search]')).toBe(search || null);
+
+        // The users response is still pending while the posts URL changes.
+        global.location.search = '?users%5Bsearch%5D=old&posts%5Bsearch%5D=latest';
+        act(() => usersResult.handlePageChange(2));
+        expect(lastParams().get('users[page]')).toBe('2');
+        expect(lastParams().get('users[search]')).toBe(search || null);
+        expect(lastParams().get('posts[search]')).toBe('latest');
+
+        // Once pagination succeeds, later browser history is authoritative again.
+        const acknowledge = lastCall()[1]?.onSuccess as () => void;
+        global.location.search = '?' + lastParams().toString();
+        act(() => acknowledge());
+        global.location.search = '?users%5Bsearch%5D=restored&posts%5Bsearch%5D=latest';
+        act(() => usersResult.handlePageChange(3));
+        expect(lastParams().get('users[search]')).toBe('restored');
+    });
+
     it('keeps both tables independent when update order is reversed on an explicit URL', () => {
         global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
 
