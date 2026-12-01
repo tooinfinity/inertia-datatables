@@ -2,6 +2,7 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
+- add multi-select filter support ([#109](https://github.com/tooinfinity/inertia-datatables/issues/109)) ([commit](https://github.com/tooinfinity/inertia-datatables/commit/449efe64b549342b4a74cbccb582c806f895447b))
 - fix boolean filter selection persistence after server responses ([#180](https://github.com/tooinfinity/inertia-datatables/issues/180)) ([81f1944](https://github.com/tooinfinity/inertia-datatables/commit/81f1944592f38d2f4f51e7a9b0c8fa9fea3b2290))
 - return 422 for malformed filter requests ([#179](https://github.com/tooinfinity/inertia-datatables/issues/179)) ([d037cb5](https://github.com/tooinfinity/inertia-datatables/commit/d037cb59f1f28a3dc1974e64521e435796211634))
 - add regression tests for PostgreSQL search and wildcard filtering on non-text columns ([#181](https://github.com/tooinfinity/inertia-datatables/issues/181)) ([e8ad5daa](https://github.com/tooinfinity/inertia-datatables/commit/e8ad5daa82e51eb0b1b39ad9fa87232dfbe0bbff))

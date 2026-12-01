@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTableRequest;
@@ -12,6 +13,7 @@ use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
 use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
 use TooInfinity\InertiaDataTables\Searching\SearchCollection;
 use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use Workbench\App\Models\Post;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {
@@ -29,6 +31,9 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
+    // Drop posts before users: posts.user_id references users, so PostgreSQL
+    // and MySQL enforce the foreign key and reject dropping users first.
+    Schema::dropIfExists('posts');
     Schema::dropIfExists('users');
 });
 
@@ -176,7 +181,7 @@ describe('QueryProcessor: Array filter application', function (): void {
         $filters = new FilterCollection([new Filter('status', ['active', 'inactive'])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
 
-        $result = $processor->process(Illuminate\Support\Facades\DB::table('users'), $request);
+        $result = $processor->process(DB::table('users'), $request);
 
         expect($result->paginator->total())->toBe(3);
     });
@@ -254,5 +259,257 @@ describe('DataTableRequest: Array filter integration', function (): void {
         expect($array['filters'])->toHaveCount(1);
         expect($array['filters'][0]['column'])->toBe('status');
         expect($array['filters'][0]['value'])->toBe(['active', 'inactive']);
+    });
+});
+
+describe('QueryProcessor: multi_select filter application', function (): void {
+    $columns = [
+        Column::make('name')->searchable()->sortable()->filterable(),
+        Column::make('status')->filterable()->sortable()->filterType('multi_select')->filterOptions([
+            ['value' => 'active', 'label' => 'Active'],
+            ['value' => 'inactive', 'label' => 'Inactive'],
+            ['value' => 'pending', 'label' => 'Pending'],
+        ]),
+        Column::make('role')->filterable()->sortable()->filterType('multi_select')->filterOptions([
+            ['value' => 'admin', 'label' => 'Admin'],
+            ['value' => 'user', 'label' => 'User'],
+        ]),
+        Column::make('is_admin')->filterable()->filterType('boolean'),
+        Column::make('created_at')->sortable(),
+    ];
+
+    $processor = new QueryProcessor($columns);
+
+    beforeEach(function (): void {
+        createUser(['name' => 'John', 'email' => 'john@example.com', 'status' => 'active', 'role' => 'admin', 'is_admin' => true]);
+        createUser(['name' => 'Jane', 'email' => 'jane@example.com', 'status' => 'inactive', 'role' => 'user', 'is_admin' => false]);
+        createUser(['name' => 'Bob', 'email' => 'bob@example.com', 'status' => 'active', 'role' => 'user', 'is_admin' => false]);
+        createUser(['name' => 'Alice', 'email' => 'alice@example.com', 'status' => 'pending', 'role' => 'admin', 'is_admin' => true]);
+    });
+
+    it('applies multi_select with whereIn for Eloquent', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['active', 'inactive'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(3); // John, Jane, Bob (not Alice who is pending)
+    });
+
+    it('applies multi_select with whereIn for Query Builder', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['active', 'pending'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(DB::table('users'), $request);
+
+        expect($result->paginator->total())->toBe(3); // John, Bob, Alice
+    });
+
+    it('applies no constraint for an empty multi_select selection', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', [])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(4);
+    });
+
+    it('validates multi_select values against configured options', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['active', 'invalid'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+            ->toThrow(InvalidFilterException::class, "Value 'invalid' is not in allowed options");
+    });
+
+    it('rejects nested arrays for multi_select', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', [['nested' => 'value']])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+            ->toThrow(InvalidFilterException::class, 'Nested arrays are not allowed');
+    });
+
+    it('rejects associative arrays for multi_select', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['unexpected' => 'active'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+            ->toThrow(InvalidFilterException::class, 'Nested arrays are not allowed');
+    });
+
+    it('rejects non-scalar values in multi_select arrays', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['active', new stdClass])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+            ->toThrow(InvalidFilterException::class, 'Filter values must be scalar or null');
+    });
+
+    it('normalizes duplicate multi_select values', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('status', ['active', 'active', 'inactive'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(3); // John, Jane, Bob
+    });
+
+    it('supports multiple simultaneous multi_select filters', function () use ($processor): void {
+        $filters = new FilterCollection([
+            new Filter('status', ['active', 'pending']),
+            new Filter('role', ['admin']),
+        ]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(User::query(), $request);
+
+        // Active/Pending + Admin = John (active, admin) and Alice (pending, admin)
+        expect($result->paginator->total())->toBe(2);
+    });
+
+    it('enforces the maximum array size for multi_select values', function (): void {
+        $values = array_map(fn (int $i): string => "value{$i}", range(1, 25));
+        $queryString = implode('&', array_map(fn (string $v): string => "filters[status][]={$v}", $values));
+        $request = Request::create("/test?{$queryString}");
+
+        expect(fn (): FilterCollection => FilterCollection::fromRequest($request, 'filters', 20, 500))
+            ->toThrow(InvalidFilterException::class, 'exceeds maximum of 20 items');
+    });
+
+    it('keeps select as a single-value equality filter (backward compatibility)', function (): void {
+        $selectColumns = [
+            Column::make('status')->filterable()->sortable()->filterType('select')->filterOptions([
+                ['value' => 'active', 'label' => 'Active'],
+                ['value' => 'inactive', 'label' => 'Inactive'],
+            ]),
+        ];
+        $selectProcessor = new QueryProcessor($selectColumns);
+
+        $filters = new FilterCollection([new Filter('status', 'active')]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $selectProcessor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(2); // John, Bob
+    });
+
+    it('keeps boolean filter behavior unchanged', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('is_admin', true)]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(2); // John, Alice
+    });
+
+    it('rejects non-empty multi_select values when no options are configured', function (): void {
+        $columnsWithoutOptions = [
+            Column::make('status')->filterable()->filterType('multi_select'),
+        ];
+        $noOptionsProcessor = new QueryProcessor($columnsWithoutOptions);
+
+        $filters = new FilterCollection([new Filter('status', ['active'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $noOptionsProcessor->process(User::query(), $request))
+            ->toThrow(InvalidFilterException::class, 'No filter options configured for multi_select filter');
+    });
+
+    it('preserves empty multi_select selection when no options are configured', function (): void {
+        $columnsWithoutOptions = [
+            Column::make('status')->filterable()->filterType('multi_select'),
+        ];
+        $noOptionsProcessor = new QueryProcessor($columnsWithoutOptions);
+
+        $filters = new FilterCollection([new Filter('status', [])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $noOptionsProcessor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(4);
+    });
+
+    it('allows custom filterUsing callbacks on multi_select without configured options', function (): void {
+        $columnsWithCustomFilter = [
+            Column::make('status')
+                ->filterable()
+                ->filterType('multi_select')
+                ->filterUsing(function ($query, $value): void {
+                    if (is_array($value) && $value !== []) {
+                        $query->whereIn('status', $value);
+                    }
+                }),
+        ];
+        $customProcessor = new QueryProcessor($columnsWithCustomFilter);
+
+        $filters = new FilterCollection([new Filter('status', ['active', 'pending'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $customProcessor->process(User::query(), $request);
+
+        expect($result->paginator->total())->toBe(3); // John, Bob, Alice
+    });
+});
+
+describe('QueryProcessor: multi_select relation filter', function (): void {
+    beforeEach(function (): void {
+        Schema::create('posts', function ($table): void {
+            $table->id();
+            $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+            $table->string('title');
+            $table->text('body');
+            $table->string('status')->default('draft');
+            $table->timestamps();
+            $table->softDeletes();
+        });
+
+        $activeUser = createUser(['name' => 'Active', 'email' => 'active@example.com', 'status' => 'active', 'is_admin' => true]);
+        $inactiveUser = createUser(['name' => 'Inactive', 'email' => 'inactive@example.com', 'status' => 'inactive', 'is_admin' => false]);
+
+        Post::create(['user_id' => $activeUser->id, 'title' => 'a', 'body' => 'b', 'status' => 'published']);
+        Post::create(['user_id' => $inactiveUser->id, 'title' => 'c', 'body' => 'b', 'status' => 'draft']);
+        Post::create(['user_id' => $activeUser->id, 'title' => 'e', 'body' => 'b', 'status' => 'archived']);
+    });
+
+    $columns = [
+        Column::make('user_status')->filterable()->filterType('multi_select')->filterOptions([
+            ['value' => 'active', 'label' => 'Active'],
+            ['value' => 'inactive', 'label' => 'Inactive'],
+        ])->relation('user', 'status'),
+    ];
+
+    $processor = new QueryProcessor($columns);
+
+    it('applies no constraint for an empty multi_select selection on a relation column', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('user_status', [])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(Post::query(), $request);
+
+        // Empty selection adds no has() constraint: all three posts returned.
+        expect($result->paginator->total())->toBe(3);
+    });
+
+    it('applies a whereIn constraint for a non-empty multi_select selection on a relation column', function () use ($processor): void {
+        $filters = new FilterCollection([new Filter('user_status', ['active', 'inactive'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(Post::query(), $request);
+
+        // All posts belong to either the active or inactive user.
+        expect($result->paginator->total())->toBe(3);
+    });
+
+    it('excludes posts whose related user is outside the multi_select selection', function () use ($processor): void {
+        createUser(['name' => 'Archived', 'email' => 'archived@example.com', 'status' => 'archived', 'is_admin' => false]);
+        Post::create(['user_id' => User::where('name', 'Archived')->first()->id, 'title' => 'x', 'body' => 'b', 'status' => 'draft']);
+
+        $filters = new FilterCollection([new Filter('user_status', ['active'])]);
+        $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
+
+        $result = $processor->process(Post::query(), $request);
+
+        expect($result->paginator->total())->toBe(2);
     });
 });

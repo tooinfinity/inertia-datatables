@@ -22,7 +22,7 @@ export interface DataTableColumn<TData extends RowData = Record<string, unknown>
     searchable: boolean;
     filterable: boolean;
     hidden: boolean;
-    filter_type?: 'text' | 'select' | 'boolean' | null;
+    filter_type?: 'text' | 'select' | 'multi_select' | 'boolean' | null;
     filter_options?: Array<{ value: string | number; label: string }>;
     /** Cell and header alignment. Defaults to `left` when not set. */
     align?: DataTableColumnAlign;

@@ -58,6 +58,13 @@ final readonly class FilterApplier
             return;
         }
 
+        // multi_select: an empty selection adds no constraint. Handle here so
+        // relation-backed columns do not still emit a has() existence
+        // constraint for an empty selection.
+        if ($column->filterType === 'multi_select' && $value === []) {
+            return;
+        }
+
         if ($column->relation !== null) {
             $this->applyRelationFilter($query, $column, $value);
 
@@ -78,6 +85,75 @@ final readonly class FilterApplier
         string $target,
         mixed $value,
     ): void {
+        // multi_select: an array of configured options, applied with whereIn().
+        // An empty selection means no active filter (no constraint is added).
+        if ($column->filterType === 'multi_select') {
+            if (! is_array($value)) {
+                throw InvalidFilterException::invalidValue($column->name, $value)->forRequest();
+            }
+
+            // Empty selection means no active filter.
+            if ($value === []) {
+                return;
+            }
+
+            // Reject nested arrays and non-scalar values before option
+            // validation, reusing the same rejection reasons as sanitization.
+            if (! array_is_list($value)) {
+                throw InvalidFilterException::invalidValue($column->name, 'Nested arrays are not allowed')->forRequest();
+            }
+
+            foreach ($value as $item) {
+                if (is_array($item)) {
+                    throw InvalidFilterException::invalidValue($column->name, 'Nested arrays are not allowed')->forRequest();
+                }
+                if (! is_scalar($item) && $item !== null) {
+                    throw InvalidFilterException::invalidValue($column->name, 'Filter values must be scalar or null')->forRequest();
+                }
+            }
+
+            if ($column->filterOptions === []) {
+                throw InvalidFilterException::invalidValue($column->name, 'No filter options configured for multi_select filter')->forRequest();
+            }
+
+            // Validate every submitted value against the configured options.
+            $canonicalValues = [];
+            foreach ($value as $item) {
+                $canonical = $this->resolveSelectValue($item, $column->filterOptions);
+                if ($canonical === null) {
+                    $itemString = is_string($item) ? $item : json_encode($item);
+                    throw InvalidFilterException::invalidValue($column->name, "Value '{$itemString}' is not in allowed options")->forRequest();
+                }
+                if (! is_scalar($canonical)) {
+                    throw InvalidFilterException::invalidValue($column->name, json_encode($canonical))->forRequest();
+                }
+                $canonicalValues[] = $canonical;
+            }
+            $value = $canonicalValues;
+
+            // Normalize duplicate values without changing filtering semantics.
+            // Use strict comparison so distinct values such as null and an
+            // empty string are preserved while repeated identical values collapse.
+            $deduplicated = [];
+            foreach ($value as $item) {
+                $isDuplicate = false;
+                foreach ($deduplicated as $existing) {
+                    if ($existing === $item) {
+                        $isDuplicate = true;
+                        break;
+                    }
+                }
+                if (! $isDuplicate) {
+                    $deduplicated[] = $item;
+                }
+            }
+            $value = $deduplicated;
+
+            $query->whereIn($target, $value);
+
+            return;
+        }
+
         // Handle array values - use whereIn for multi-value filtering
         if (is_array($value)) {
             // For select filter type, validate against allowed options
