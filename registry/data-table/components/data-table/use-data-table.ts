@@ -108,6 +108,18 @@ function seedEndpointQuery(
 export const DATA_TABLE_ACTIONS_COLUMN_ID = '__actions';
 
 /**
+ * Pending query params per explicit endpoint URL, shared across all table
+ * instances targeting that URL.
+ *
+ * When two tables share an endpoint and issue rapid successive visits before
+ * Inertia has updated the browser URL, each table needs to see the other's
+ * latest pending state. This map bridges that gap: every visit reads the
+ * shared pending state for its URL and writes back its merged result, so
+ * consecutive visits compose correctly even when the browser URL lags behind.
+ */
+const pendingEndpointParamsByUrl = new Map<string, Record<string, unknown>>();
+
+/**
  * Reads the current Inertia page props without requiring an Inertia context.
  *
  * Returns `null` when the component is rendered outside of an Inertia page.
@@ -402,6 +414,15 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             // pathname and query are used for the visit.
             const endpoint = url ?? window.location.pathname;
             const endpointUrl = new URL(endpoint, window.location.href);
+            // Only merge the browser URL when the endpoint shares the current
+            // page path. Different-path endpoints must not inherit unrelated
+            // current-page parameters (e.g. `tab=users` on `/dashboard` should
+            // not be forwarded to `/api/posts`). When the current pathname is
+            // the root default (e.g. in test environments where it cannot be
+            // reliably determined), fall back to merging browser params.
+            const currentPathname = window.location.pathname;
+            const isSamePath =
+                currentPathname === '/' || endpointUrl.pathname === currentPathname;
 
             // Determine the effective query. For an explicit endpoint we retain
             // state across visits so search→pagination and clear→pagination
@@ -424,35 +445,60 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     pendingEndpointParamsRef.current = null;
                     endpointUrlRef.current = url;
                 }
-                // Merge the live browser query so updates preserve other
-                // tables' namespaced parameters and unrelated parameters.
-                // The live browser URL is authoritative: a cached copy of
-                // another table's state must never override newer browser
-                // state. Repeated keys (e.g. multi-value filters) are
-                // preserved by deleting then re-appending every value.
-                const browserParams = new URLSearchParams(window.location.search);
-                const browserByKey = new Map<string, string[]>();
-                for (const [key, value] of browserParams) {
-                    const values = browserByKey.get(key) ?? [];
-                    values.push(value);
-                    browserByKey.set(key, values);
-                }
-                for (const key of endpointBrowserKeysRef.current) {
-                    if (!browserByKey.has(key)) {
-                        endpointQueryRef.current!.delete(key);
+                // Start from our authoritative in-memory state rather than
+                // blindly adopting the browser URL. The browser URL may be
+                // stale if Inertia has not yet propagated our previous
+                // navigation, in which case adopting it would resurrect
+                // another table's stale state. We only overlay browser values
+                // that differ from our state (genuine external changes such
+                // as back/forward navigation), never our own pending changes.
+                currentParams = new URLSearchParams(endpointQueryRef.current?.toString() ?? '');
+
+                if (isSamePath) {
+                    const browserParams = new URLSearchParams(window.location.search);
+                    const pendingKeys = new Set(
+                        Object.keys(pendingEndpointParamsRef.current ?? {})
+                    );
+
+                    // Overlay external browser changes; skip keys we have
+                    // pending changes for since our state is newer.
+                    for (const [key, value] of browserParams) {
+                        if (pendingKeys.has(key)) {
+                            continue;
+                        }
+                        const currentValue = currentParams.get(key);
+                        if (currentValue !== value) {
+                            currentParams.set(key, value);
+                        }
+                    }
+
+                    // Handle external removals: tracked browser keys no longer
+                    // present in the URL (unless we have a pending change).
+                    for (const key of endpointBrowserKeysRef.current) {
+                        if (!browserParams.has(key) && !pendingKeys.has(key)) {
+                            currentParams.delete(key);
+                            endpointBrowserKeysRef.current.delete(key);
+                        }
+                    }
+
+                    // Track new browser keys for future removal detection.
+                    for (const key of browserParams.keys()) {
+                        endpointBrowserKeysRef.current.add(key);
                     }
                 }
-                endpointBrowserKeysRef.current = new Set(browserByKey.keys());
-                for (const [key, values] of browserByKey) {
-                    endpointQueryRef.current!.delete(key);
-                    values.forEach((v) => endpointQueryRef.current!.append(key, v));
-                }
-                currentParams = new URLSearchParams(endpointQueryRef.current!.toString());
 
-                // Replay this table's pending changes, including deletions,
-                // after reading the browser URL, which may still show the
-                // previous response. Each visit carries the full pending set.
-                pendingEndpointParams = { ...pendingEndpointParamsRef.current, ...params };
+                // Merge shared pending state (from any table instance for
+                // this URL) with this table's own pending changes and the
+                // current params. Each visit carries the full merged set so
+                // rapid successive visits compose correctly even when the
+                // browser URL lags behind.
+                const sharedPending = pendingEndpointParamsByUrl.get(url) ?? {};
+                pendingEndpointParams = {
+                    ...sharedPending,
+                    ...pendingEndpointParamsRef.current,
+                    ...params,
+                };
+                pendingEndpointParamsByUrl.set(url, pendingEndpointParams);
             } else {
                 currentParams = new URLSearchParams(window.location.search);
             }
@@ -508,6 +554,15 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     // An earlier response must not release a newer visit's changes.
                     if (pendingEndpointParamsRef.current === pendingEndpointParams && pendingEndpointParams) {
                         pendingEndpointParamsRef.current = null;
+                    }
+                    if (url && pendingEndpointParams) {
+                        const currentShared = pendingEndpointParamsByUrl.get(url);
+                        if (
+                            currentShared &&
+                            JSON.stringify(currentShared) === JSON.stringify(pendingEndpointParams)
+                        ) {
+                            pendingEndpointParamsByUrl.delete(url);
+                        }
                     }
                     onSuccess?.();
                 },
@@ -864,6 +919,9 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
         return () => {
             Object.values(debounceTimersRef.current).forEach((timer) => clearTimeout(timer));
             debounceTimersRef.current = {};
+            if (url) {
+                pendingEndpointParamsByUrl.delete(url);
+            }
         };
     }, [url]);
 

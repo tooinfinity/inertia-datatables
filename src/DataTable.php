@@ -195,7 +195,7 @@ final readonly class DataTable
             throw new InvalidArgumentException('DataTable key must be a non-empty string without dots, spaces, or brackets.');
         }
 
-        if (in_array($key, self::reservedTableKeys(), true)) {
+        if (in_array($key, $this->reservedTableKeys(), true)) {
             throw new InvalidArgumentException('DataTable key cannot be a reserved global query-parameter name: page, per_page, search, searches, sort, or filters.');
         }
 
@@ -243,7 +243,7 @@ final readonly class DataTable
      *
      * @return array<string>
      */
-    private static function reservedTableKeys(): array
+    private function reservedTableKeys(): array
     {
         return [
             'page',
