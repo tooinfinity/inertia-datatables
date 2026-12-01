@@ -2,6 +2,7 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
+- support independent query state for multiple data tables ([#162](https://github.com/tooinfinity/inertia-datatables/issues/162)) ([commit](https://github.com/tooinfinity/inertia-datatables/commit/00ed943fa56bd6cb9c40ef9ed0d8db373f19c316))
 - add multi-select filter support ([#109](https://github.com/tooinfinity/inertia-datatables/issues/109)) ([commit](https://github.com/tooinfinity/inertia-datatables/commit/449efe64b549342b4a74cbccb582c806f895447b))
 - fix boolean filter selection persistence after server responses ([#180](https://github.com/tooinfinity/inertia-datatables/issues/180)) ([81f1944](https://github.com/tooinfinity/inertia-datatables/commit/81f1944592f38d2f4f51e7a9b0c8fa9fea3b2290))
 - return 422 for malformed filter requests ([#179](https://github.com/tooinfinity/inertia-datatables/issues/179)) ([d037cb5](https://github.com/tooinfinity/inertia-datatables/commit/d037cb59f1f28a3dc1974e64521e435796211634))
