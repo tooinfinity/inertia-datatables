@@ -419,6 +419,15 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     );
                     endpointUrlRef.current = url;
                 }
+                // Merge the live browser query so updates preserve other
+                // tables' namespaced parameters and unrelated parameters. This
+                // table's own keys are overwritten below.
+                const browserParams = new URLSearchParams(window.location.search);
+                for (const [key, value] of browserParams) {
+                    if (!endpointQueryRef.current!.has(key)) {
+                        endpointQueryRef.current!.set(key, value);
+                    }
+                }
                 currentParams = new URLSearchParams(endpointQueryRef.current!.toString());
             } else {
                 currentParams = new URLSearchParams(window.location.search);

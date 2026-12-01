@@ -35,10 +35,15 @@ final readonly class DataTableRequest implements JsonSerializable
         // table key is provided, otherwise the full request query (existing
         // global-key behavior). Laravel parses `?users[page]=2` into a nested
         // array, so `$request->query('users')` returns the table's sub-array.
-        /** @var array<string, mixed> $source */
+        // A malformed value such as `?users=abc` resolves to a string, which
+        // cannot be parsed as a table sub-array and is treated as empty.
         $source = $tableKey !== null
             ? ($request->query($tableKey) ?? [])
             : $request->query();
+
+        if (! is_array($source)) {
+            $source = [];
+        }
 
         $perPageQuery = $source[$queryConfig->perPage] ?? null;
         $perPageProvided = is_scalar($perPageQuery);

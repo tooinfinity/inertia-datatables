@@ -3,10 +3,12 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
+use TooInfinity\InertiaDataTables\DataTable;
 use TooInfinity\InertiaDataTables\DataTableRequest;
 use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
 use TooInfinity\InertiaDataTables\Searching\SearchCollection;
 use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use Workbench\App\Models\User;
 
 describe('namespaced query parsing', function (): void {
     it('parses namespaced table state from a keyed request', function (): void {
@@ -66,5 +68,34 @@ describe('namespaced query parsing', function (): void {
         expect($users->search)->toBe('john');
         expect($posts->page)->toBe(5);
         expect($posts->search)->toBe('doe');
+    });
+
+    it('rejects table keys containing dots', function (): void {
+        expect(fn (): DataTable => DataTable::query(User::query())->key('users.main'))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
+    it('rejects table keys containing spaces', function (): void {
+        expect(fn (): DataTable => DataTable::query(User::query())->key('users table'))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
+    it('rejects table keys containing brackets', function (): void {
+        expect(fn (): DataTable => DataTable::query(User::query())->key('users[]'))
+            ->toThrow(InvalidArgumentException::class);
+    });
+
+    it('accepts simple table keys', function (): void {
+        $table = DataTable::query(User::query())->key('users');
+        expect($table)->toBeInstanceOf(DataTable::class);
+    });
+
+    it('does not throw when a namespaced value is a scalar instead of an array', function (): void {
+        // ?users=abc resolves to a string, not a sub-array.
+        $request = Request::create('/?users=abc&page=1');
+
+        $dataTableRequest = DataTableRequest::fromRequest($request, null, 'users');
+        expect($dataTableRequest->page)->toBe(1);
+        expect($dataTableRequest->search)->toBe('');
     });
 });

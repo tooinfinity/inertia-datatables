@@ -191,8 +191,8 @@ final readonly class DataTable
      */
     public function key(string $key): self
     {
-        if ($key === '') {
-            throw new InvalidArgumentException('DataTable key must be a non-empty string.');
+        if ($key === '' || str_contains($key, '.') || str_contains($key, ' ') || str_contains($key, '[') || str_contains($key, ']')) {
+            throw new InvalidArgumentException('DataTable key must be a non-empty string without dots, spaces, or brackets.');
         }
 
         return new self(
