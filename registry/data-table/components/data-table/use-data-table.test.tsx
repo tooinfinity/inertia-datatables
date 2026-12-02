@@ -3168,6 +3168,7 @@ describe('namespaced multi-table query state', () => {
         vi.clearAllMocks();
         vi.useFakeTimers();
         global.location.search = '';
+        global.location.pathname = '/dashboard';
     });
 
     afterEach(() => {
@@ -3220,7 +3221,7 @@ describe('namespaced multi-table query state', () => {
         vi.advanceTimersByTime(300);
 
         const usersSearchCalls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
-            (call): call is [string, unknown] =>
+            (call) =>
                 typeof call[0] === 'string' && call[0].includes('users%5Bsearch%5D=john')
         );
         expect(usersSearchCalls.length).toBeGreaterThan(0);
@@ -3234,7 +3235,7 @@ describe('namespaced multi-table query state', () => {
         vi.advanceTimersByTime(300);
 
         const postsSearchCalls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
-            (call): call is [string, unknown] =>
+            (call) =>
                 typeof call[0] === 'string' && call[0].includes('posts%5Bsearch%5D=doe')
         );
         expect(postsSearchCalls.length).toBeGreaterThan(0);
@@ -3257,7 +3258,7 @@ describe('namespaced multi-table query state', () => {
         act(() => postsResult!.handlePageChange(2));
 
         const postsPageCalls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
-            (call): call is [string, unknown] =>
+            (call) =>
                 typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=2')
         );
         expect(postsPageCalls.length).toBeGreaterThan(0);
@@ -3305,7 +3306,7 @@ describe('namespaced multi-table query state', () => {
         act(() => usersResult!.handlePageChange(2));
 
         const usersPage2Calls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
-            (call): call is [string, unknown] =>
+            (call) =>
                 typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=2')
         );
         expect(usersPage2Calls.length).toBeGreaterThan(0);
@@ -3322,14 +3323,18 @@ describe('namespaced multi-table query state', () => {
         act(() => postsResult!.handlePageChange(2));
 
         const postsPage2Calls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
-            (call): call is [string, unknown] =>
+            (call) =>
                 typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=2')
         );
         expect(postsPage2Calls.length).toBeGreaterThan(0);
         const postsUrl = postsPage2Calls[postsPage2Calls.length - 1][0];
         expect(postsUrl).toContain('posts%5Bpage%5D=2');
         expect(postsUrl).toContain('users%5Bpage%5D=2');
-        expect((postsPage2Calls[0][1] as Record<string, unknown>).only).toEqual(['posts']);
+        // Users has a pending page change, so the reload refreshes both props.
+        expect((postsPage2Calls[0][1] as Record<string, unknown>).only).toEqual([
+            'users',
+            'posts',
+        ]);
     });
 
     it('does not restore a posts search cleared between users visits', () => {
@@ -3454,7 +3459,7 @@ describe('namespaced multi-table query state', () => {
         act(() => usersResult!.handlePageChange(2));
 
         const usersPage2Calls = (router.visit as ReturnType<typeof vi.fn>).mock.calls.filter(
-            (call): call is [string, unknown] =>
+            (call) =>
                 typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=2')
         );
         expect(usersPage2Calls.length).toBeGreaterThan(0);
@@ -3491,7 +3496,7 @@ describe('namespaced multi-table query state', () => {
         const usersPage2 = vi
             .mocked(router.visit)
             .mock.calls.filter(
-                (call): call is [string, unknown] =>
+                (call) =>
                     typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=2')
             );
         expect(usersPage2.length).toBeGreaterThan(0);
@@ -3504,7 +3509,7 @@ describe('namespaced multi-table query state', () => {
         const postsPage3 = vi
             .mocked(router.visit)
             .mock.calls.filter(
-                (call): call is [string, unknown] =>
+                (call) =>
                     typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=3')
             );
         expect(postsPage3.length).toBeGreaterThan(0);
@@ -3516,7 +3521,7 @@ describe('namespaced multi-table query state', () => {
         const usersPage4 = vi
             .mocked(router.visit)
             .mock.calls.filter(
-                (call): call is [string, unknown] =>
+                (call) =>
                     typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=4')
             );
         expect(usersPage4.length).toBeGreaterThan(0);
@@ -3565,7 +3570,8 @@ describe('namespaced multi-table query state', () => {
     });
 
     it('clears a pending filter update across tables without URL changes', () => {
-        global.location.search = '?users%5Bfilters%5Bstatus%5D=active&posts%5Bpage%5D=1';
+        global.location.search =
+            '?users%5Bfilters%5D%5Bstatus%5D=active&posts%5Bpage%5D=1';
 
         let usersResult: ReturnType<typeof useDataTable> | null = null;
         let postsResult: ReturnType<typeof useDataTable> | null = null;
@@ -3585,8 +3591,9 @@ describe('namespaced multi-table query state', () => {
         };
         render(<TestWrapper />);
 
-        // Users sets a filter (pending).
-        act(() => usersResult!.handleFilterChange('status', 'active'));
+        // Users clears the active filter (pending; browser URL not yet updated).
+        act(() => usersResult!.handleFilterChange('status', undefined));
+        act(() => vi.advanceTimersByTime(300));
 
         // Before the browser URL updates, posts changes page.
         act(() => postsResult!.handlePageChange(2));
@@ -3594,14 +3601,14 @@ describe('namespaced multi-table query state', () => {
         const postsPage2 = vi
             .mocked(router.visit)
             .mock.calls.filter(
-                (call): call is [string, unknown] =>
+                (call) =>
                     typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=2')
             );
         expect(postsPage2.length).toBeGreaterThan(0);
-        expect(postsPage2[postsPage2.length - 1][0]).toContain(
-            'users%5Bfilters%5Bstatus%5D=active'
-        );
-        expect(postsPage2[postsPage2.length - 1][0]).toContain('posts%5Bpage%5D=2');
+        const postsUrl = postsPage2[postsPage2.length - 1][0];
+        // The cleared users filter must not be re-sent in posts' outgoing URL.
+        expect(postsUrl).not.toContain('users%5Bfilters%5D%5Bstatus%5D');
+        expect(postsUrl).toContain('posts%5Bpage%5D=2');
     });
 
     it('clears indexed filter entries when a filter is cleared', () => {
@@ -3719,7 +3726,7 @@ describe('namespaced multi-table query state', () => {
         const usersPage2 = vi
             .mocked(router.visit)
             .mock.calls.filter(
-                (call): call is [string, unknown] =>
+                (call) =>
                     typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=2')
             );
         expect(usersPage2.length).toBeGreaterThan(0);
@@ -3731,7 +3738,7 @@ describe('namespaced multi-table query state', () => {
         const postsPage3 = vi
             .mocked(router.visit)
             .mock.calls.filter(
-                (call): call is [string, unknown] =>
+                (call) =>
                     typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=3')
             );
         expect(postsPage3.length).toBeGreaterThan(0);
@@ -3744,28 +3751,34 @@ describe('namespaced multi-table query state', () => {
             | (() => void)
             | undefined;
         expect(postsSuccess).toBeDefined();
-        act(() => postsSuccess());
+        act(() => {
+            if (!postsSuccess) {
+                throw new Error('Expected posts onSuccess callback to be registered');
+            }
+            postsSuccess();
+        });
 
         // 4. Browser history changes the users page to 5.
         global.location.search = '?users%5Bpage%5D=5&posts%5Bpage%5D=3';
 
-        // 5. A subsequent users update preserves the restored value rather
-        //    than replaying stale pending state.
-        act(() => usersResult!.handlePageChange(6));
+        // 5. A subsequent users sort change preserves the restored page=5
+        //    rather than replaying stale pending users[page]=2.
+        act(() => usersResult!.handleSortChange([{ id: 'name', desc: true }]));
 
-        const usersPage6 = vi
+        const usersSortUrl = vi
             .mocked(router.visit)
             .mock.calls.filter(
-                (call): call is [string, unknown] =>
-                    typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=6')
+                (call) =>
+                    typeof call[0] === 'string' && call[0].includes('users%5Bsort%5D=')
             );
-        expect(usersPage6.length).toBeGreaterThan(0);
-        expect(usersPage6[usersPage6.length - 1][0]).toContain('users%5Bpage%5D=6');
-        expect(usersPage6[usersPage6.length - 1][0]).toContain('posts%5Bpage%5D=3');
+        expect(usersSortUrl.length).toBeGreaterThan(0);
+        const usersUrl = usersSortUrl[usersSortUrl.length - 1][0];
+        expect(usersUrl).toContain('users%5Bpage%5D=5');
+        expect(usersUrl).toContain('users%5Bsort%5D=-name');
+        expect(usersUrl).toContain('posts%5Bpage%5D=3');
         // The stale pending users[page]=2 must not be replayed.
-        const usersUrl = usersPage6[usersPage6.length - 1][0];
         const usersPageParam = new URL(usersUrl, 'http://localhost').searchParams.get('users[page]');
-        expect(usersPageParam).toBe('6');
+        expect(usersPageParam).toBe('5');
     });
 });
 

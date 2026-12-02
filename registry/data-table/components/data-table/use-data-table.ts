@@ -117,7 +117,11 @@ export const DATA_TABLE_ACTIONS_COLUMN_ID = '__actions';
  * shared pending state for its URL and writes back its merged result, so
  * consecutive visits compose correctly even when the browser URL lags behind.
  */
-const pendingEndpointParamsByUrl = new Map<string, Record<string, unknown>>();
+const pendingEndpointParamsByUrl = new Map<string, {
+    params: Record<string, unknown>;
+    pendingProps: string[];
+}>();
+const mountCountByUrl = new Map<string, number>();
 
 /**
  * Reads the current Inertia page props without requiring an Inertia context.
@@ -416,12 +420,9 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             // Only merge the browser URL when the endpoint shares the current
             // page path. Different-path endpoints must not inherit unrelated
             // current-page parameters (e.g. `tab=users` on `/dashboard` should
-            // not be forwarded to `/api/posts`). When the current pathname is
-            // the root default (e.g. in test environments where it cannot be
-            // reliably determined), fall back to merging browser params.
+            // not be forwarded to `/api/posts`).
             const currentPathname = window.location.pathname;
-            const isSamePath =
-                currentPathname === '/' || endpointUrl.pathname === currentPathname;
+            const isSamePath = endpointUrl.pathname === currentPathname;
 
             // Determine the effective query. For an explicit endpoint we retain
             // state across visits so search→pagination and clear→pagination
@@ -429,7 +430,16 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             // location is the source of truth.
             let currentParams: URLSearchParams;
             let pendingEndpointParams: Record<string, unknown> | null = null;
+            let resolvedEndpoint: string | null = null;
+            let onlyFromPending: string[] = [dataPropName];
             if (url) {
+                // Resolve the endpoint to a stable identity (pathname + own
+                // query) so relative and absolute URLs resolving to the same
+                // endpoint share pending updates, while endpoint scopes that
+                // differ in query remain distinct.
+                resolvedEndpoint =
+                    endpointUrl.pathname + (endpointUrl.search ? '?' + endpointUrl.search : '');
+
                 if (endpointUrlRef.current !== url) {
                     // New endpoint: start from its own query parameters, then
                     // seed any DataTable-owned parameters from the initial
@@ -454,8 +464,9 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
 
                 if (isSamePath) {
                     const browserParams = new URLSearchParams(window.location.search);
-                    const sharedPending = pendingEndpointParamsByUrl.get(url) ?? {};
-                    const pendingKeys = new Set(Object.keys(sharedPending));
+                    const sharedEntry = pendingEndpointParamsByUrl.get(resolvedEndpoint);
+                    const sharedParams = sharedEntry ? sharedEntry.params : {};
+                    const pendingKeys = new Set(Object.keys(sharedParams));
 
                     // Group browser params by key, preserving all values for
                     // multi-value params (e.g. filters[col][]=a&filters[col][]=b).
@@ -502,16 +513,26 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 // Merge shared pending state (from any table instance for
                 // this URL) with this table's new params. Each visit carries
                 // the full merged set so rapid successive visits compose
-                // correctly even when the browser URL lags behind. Pending
-                // state lives only in the shared map so that a successful
-                // visit from any table instance acknowledges it for all
-                // tables sharing the endpoint.
-                const sharedPending = pendingEndpointParamsByUrl.get(url) ?? {};
+                // correctly even when the browser URL lags behind. Track which
+                // data props have unacknowledged changes so the partial reload
+                // refreshes every table whose state is in flight.
+                const sharedEntry = pendingEndpointParamsByUrl.get(resolvedEndpoint);
+                const sharedParams: Record<string, unknown> = sharedEntry
+                    ? sharedEntry.params
+                    : {};
+                const pendingProps = sharedEntry
+                    ? new Set<string>(sharedEntry.pendingProps)
+                    : new Set<string>();
+                pendingProps.add(dataPropName);
                 pendingEndpointParams = {
-                    ...sharedPending,
+                    ...sharedParams,
                     ...params,
                 };
-                pendingEndpointParamsByUrl.set(url, pendingEndpointParams);
+                pendingEndpointParamsByUrl.set(resolvedEndpoint, {
+                    params: pendingEndpointParams,
+                    pendingProps: Array.from(pendingProps),
+                });
+                onlyFromPending = Array.from(pendingProps);
             } else {
                 currentParams = new URLSearchParams(window.location.search);
             }
@@ -555,11 +576,24 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 ...restVisitOptions
             } = visitOptions ?? {};
 
+            // Acknowledge the pending entry this visit published only if it is
+            // still the current one (object identity). A terminal outcome
+            // (success/error/network failure) must not remove a newer visit's
+            // equal-valued entry.
+            const acknowledgePending = () => {
+                if (resolvedEndpoint && pendingEndpointParams) {
+                    const currentShared = pendingEndpointParamsByUrl.get(resolvedEndpoint);
+                    if (currentShared && currentShared.params === pendingEndpointParams) {
+                        pendingEndpointParamsByUrl.delete(resolvedEndpoint);
+                    }
+                }
+            };
+
             router.visit(endpointUrl.pathname + '?' + currentParams.toString(), {
                 preserveScroll: true,
                 preserveState: true,
                 ...restVisitOptions,
-                only: only ?? [dataPropName],
+                only: only ?? onlyFromPending,
                 replace: overrides.forceReplace ? true : replace ?? overrides.replace ?? false,
                 onStart: () => {
                     setIsLoading(true);
@@ -571,22 +605,11 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     onFinish?.();
                 },
                 onSuccess: () => {
-                    // A successful visit acknowledges the pending state it
-                    // carried. Only clear the shared map if no newer visit
-                    // has overwritten it, so a later table's visit still
-                    // sees the most recent pending state.
-                    if (url && pendingEndpointParams) {
-                        const currentShared = pendingEndpointParamsByUrl.get(url);
-                        if (
-                            currentShared &&
-                            JSON.stringify(currentShared) === JSON.stringify(pendingEndpointParams)
-                        ) {
-                            pendingEndpointParamsByUrl.delete(url);
-                        }
-                    }
+                    acknowledgePending();
                     onSuccess?.();
                 },
                 onError: (errors: DataTableErrors) => {
+                    acknowledgePending();
                     setIsLoading(false);
                     setError(errors);
                     onError?.(errors);
@@ -596,6 +619,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     onHttpException?.(response);
                 },
                 onNetworkError: (networkError: Error) => {
+                    acknowledgePending();
                     setIsLoading(false);
                     onNetworkError?.(networkError);
                 },
@@ -936,11 +960,25 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     }, [initialData.meta, visitWithParams, KEYS.page, url]);
 
     useEffect(() => {
+        if (url) {
+            const endpointIdentity =
+                new URL(url, window.location.href).pathname +
+                (new URL(url, window.location.href).search ? '?' + new URL(url, window.location.href).search : '');
+            mountCountByUrl.set(endpointIdentity, (mountCountByUrl.get(endpointIdentity) ?? 0) + 1);
+        }
         return () => {
             Object.values(debounceTimersRef.current).forEach((timer) => clearTimeout(timer));
             debounceTimersRef.current = {};
             if (url) {
-                pendingEndpointParamsByUrl.delete(url);
+                const endpointIdentity =
+                    new URL(url, window.location.href).pathname +
+                    (new URL(url, window.location.href).search ? '?' + new URL(url, window.location.href).search : '');
+                const remaining = (mountCountByUrl.get(endpointIdentity) ?? 1) - 1;
+                mountCountByUrl.set(endpointIdentity, remaining);
+                if (remaining <= 0) {
+                    mountCountByUrl.delete(endpointIdentity);
+                    pendingEndpointParamsByUrl.delete(endpointIdentity);
+                }
             }
         };
     }, [url]);
