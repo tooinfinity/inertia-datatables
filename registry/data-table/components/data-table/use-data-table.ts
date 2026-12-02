@@ -78,6 +78,27 @@ function isDataTableQueryKey(key: string, keys: QueryKeys, queryKey?: string): b
     );
 }
 
+const pendingEndpointQueries = new Map<
+    string,
+    { revision: number; tables: Map<string, URLSearchParams> }
+>();
+let pendingEndpointQueryRevision = 0;
+
+function mergePendingEndpointQueries(current: URLSearchParams, endpoint: string): URLSearchParams {
+    const pending = pendingEndpointQueries.get(endpoint);
+    const merged = new URLSearchParams(current);
+
+    pending?.tables.forEach((query, queryKey) => {
+        const prefix = `${queryKey}[`;
+        Array.from(merged.keys())
+            .filter((key) => key.startsWith(prefix))
+            .forEach((key) => merged.delete(key));
+        query.forEach((value, key) => merged.append(key, value));
+    });
+
+    return merged;
+}
+
 function mergeEndpointQuery(
     current: URLSearchParams,
     retained: URLSearchParams,
@@ -104,6 +125,26 @@ function mergeEndpointQuery(
         if (isDataTableQueryKey(key, keys, queryKey)) {
             merged.append(key, value);
         }
+    });
+
+    return merged;
+}
+
+function mergeKeyedEndpointQuery(
+    current: URLSearchParams,
+    configured: URLSearchParams,
+    keys: QueryKeys,
+    queryKey: string
+): URLSearchParams {
+    const merged = new URLSearchParams(current);
+
+    new Set(configured.keys()).forEach((key) => {
+        if (isDataTableQueryKey(key, keys, queryKey)) {
+            return;
+        }
+
+        merged.delete(key);
+        configured.getAll(key).forEach((value) => merged.append(key, value));
     });
 
     return merged;
@@ -203,6 +244,8 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     // time. When `url` is omitted the browser location is the source of truth,
     // so we only track state for explicit endpoints.
     const endpointQueryRef = useRef<URLSearchParams | null>(null);
+    const pendingEndpointRef = useRef<string | null>(null);
+    const endpointSeedQueryRef = useRef<URLSearchParams | null>(null);
     const endpointBaseQueryRef = useRef<URLSearchParams | null>(null);
     const endpointUrlRef = useRef<string | null>(null);
     // Track the last value sent to the server for each debounced field
@@ -479,11 +522,12 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     // server state that are not already configured on the
                     // endpoint URL itself.
                     endpointBaseQueryRef.current = new URLSearchParams(endpointUrl.search);
-                    endpointQueryRef.current = seedEndpointQuery(
+                    endpointSeedQueryRef.current = seedEndpointQuery(
                         new URLSearchParams(endpointUrl.search),
                         initialData.query,
                         KEYS
                     );
+                    endpointQueryRef.current = new URLSearchParams(endpointSeedQueryRef.current);
                     endpointUrlRef.current = url;
                 }
                 // When the explicit endpoint is the current page, merge the
@@ -491,7 +535,26 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 // The retained table keys cover pending visits and clears that
                 // have not yet been reflected in the browser URL; browser keys
                 // preserve other tables' state and unrelated parameters.
-                if (endpointUrl.pathname === window.location.pathname) {
+                if (endpointUrl.pathname === window.location.pathname && queryKey !== undefined) {
+                    const endpointKey = `${endpointUrl.origin}${endpointUrl.pathname}`;
+                    currentParams = mergeKeyedEndpointQuery(
+                        new URLSearchParams(window.location.search),
+                        endpointBaseQueryRef.current!,
+                        KEYS,
+                        queryKey
+                    );
+
+                    // Seed the table's initial server state only when the browser
+                    // URL does not yet contain it. Live URL values remain authoritative.
+                    const endpointSeedQuery = endpointSeedQueryRef.current;
+                    endpointSeedQueryRef.current = null;
+                    endpointSeedQuery?.forEach((value, key) => {
+                        if (isDataTableQueryKey(key, KEYS, queryKey) && !currentParams.has(key)) {
+                            currentParams.append(key, value);
+                        }
+                    });
+                    currentParams = mergePendingEndpointQueries(currentParams, endpointKey);
+                } else if (endpointUrl.pathname === window.location.pathname) {
                     currentParams = mergeEndpointQuery(
                         new URLSearchParams(window.location.search),
                         endpointQueryRef.current!,
@@ -499,12 +562,20 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                         KEYS,
                         queryKey
                     );
+                    currentParams = mergePendingEndpointQueries(
+                        currentParams,
+                        `${endpointUrl.origin}${endpointUrl.pathname}`
+                    );
                     endpointQueryRef.current = currentParams;
                 } else {
                     currentParams = new URLSearchParams(endpointQueryRef.current!.toString());
                 }
             } else {
                 currentParams = new URLSearchParams(window.location.search);
+                currentParams = mergePendingEndpointQueries(
+                    currentParams,
+                    `${endpointUrl.origin}${endpointUrl.pathname}`
+                );
             }
             Object.entries(params).forEach(([key, value]) => {
                 // Remove any leftover scalar or array form of this key so
@@ -522,15 +593,52 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
 
             // Persist the effective query for explicit endpoints so cleared
             // parameters stay cleared and unrelated state survives pagination.
+            let pendingEndpoint: string | null = null;
+            let pendingRevision: number | null = null;
             if (url) {
                 endpointQueryRef.current = currentParams;
             }
+
+            if (queryKey !== undefined && endpointUrl.pathname === window.location.pathname) {
+                pendingEndpoint = `${endpointUrl.origin}${endpointUrl.pathname}`;
+                if (pendingEndpointRef.current && pendingEndpointRef.current !== pendingEndpoint) {
+                    pendingEndpointQueries
+                        .get(pendingEndpointRef.current)
+                        ?.tables.delete(queryKey);
+                }
+                pendingEndpointRef.current = pendingEndpoint;
+                pendingRevision = ++pendingEndpointQueryRevision;
+                const pending = pendingEndpointQueries.get(pendingEndpoint) ?? {
+                    revision: pendingRevision,
+                    tables: new Map<string, URLSearchParams>(),
+                };
+                pending.revision = pendingRevision;
+                const ownQuery = new URLSearchParams();
+                currentParams.forEach((value, key) => {
+                    if (key.startsWith(`${queryKey}[`)) {
+                        ownQuery.append(key, value);
+                    }
+                });
+                pending.tables.set(queryKey, ownQuery);
+                pendingEndpointQueries.set(pendingEndpoint, pending);
+            }
+
+            const settlePendingEndpoint = () => {
+                if (
+                    pendingEndpoint !== null &&
+                    pendingRevision !== null &&
+                    pendingEndpointQueries.get(pendingEndpoint)?.revision === pendingRevision
+                ) {
+                    pendingEndpointQueries.delete(pendingEndpoint);
+                }
+            };
 
             const {
                 onStart,
                 onFinish,
                 onSuccess,
                 onError,
+                onCancel,
                 onHttpException,
                 onNetworkError,
                 replace,
@@ -551,22 +659,32 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 },
                 onFinish: () => {
                     setIsLoading(false);
+                    settlePendingEndpoint();
                     onFinish?.();
                 },
                 onSuccess: () => {
+                    settlePendingEndpoint();
                     onSuccess?.();
+                },
+                onCancel: () => {
+                    setIsLoading(false);
+                    settlePendingEndpoint();
+                    onCancel?.();
                 },
                 onError: (errors: DataTableErrors) => {
                     setIsLoading(false);
+                    settlePendingEndpoint();
                     setError(errors);
                     onError?.(errors);
                 },
                 onHttpException: (response: DataTableHttpException) => {
                     setIsLoading(false);
+                    settlePendingEndpoint();
                     onHttpException?.(response);
                 },
                 onNetworkError: (networkError: Error) => {
                     setIsLoading(false);
+                    settlePendingEndpoint();
                     onNetworkError?.(networkError);
                 },
             });
@@ -911,6 +1029,25 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             debounceTimersRef.current = {};
         };
     }, [url]);
+
+    useEffect(() => {
+        if (queryKey === undefined) {
+            return;
+        }
+
+        return () => {
+            const endpoint = pendingEndpointRef.current;
+            if (!endpoint) {
+                return;
+            }
+
+            const pending = pendingEndpointQueries.get(endpoint);
+            pending?.tables.delete(queryKey);
+            if (pending?.tables.size === 0) {
+                pendingEndpointQueries.delete(endpoint);
+            }
+        };
+    }, [queryKey, url]);
 
     if (!mountedRef.current) {
         mountedRef.current = true;
