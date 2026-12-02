@@ -102,6 +102,8 @@ export interface DataTableVisitOptions {
     onHttpException?: (_response: DataTableHttpException) => void;
     /** Called when the request could not be sent at all. */
     onNetworkError?: (_error: Error) => void;
+    /** Called when the visit was cancelled before completing. */
+    onCancel?: () => void;
 }
 
 export interface DataTableMeta {

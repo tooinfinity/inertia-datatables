@@ -117,19 +117,45 @@ export const DATA_TABLE_ACTIONS_COLUMN_ID = '__actions';
  * shared pending state for its URL and writes back its merged result, so
  * consecutive visits compose correctly even when the browser URL lags behind.
  */
-const pendingEndpointParamsByUrl = new Map<string, {
-    params: Record<string, unknown>;
-    pendingProps: string[];
-}>();
+const pendingEndpointParamsByUrl = new Map<string, Record<string, Record<string, unknown>>>();
 const endpointQueryByUrl = new Map<string, URLSearchParams>();
 const acknowledgedQueryByUrl = new Map<string, URLSearchParams>();
 const endpointBrowserKeysByUrl = new Map<string, Set<string>>();
+const seededInstancesByUrl = new Map<string, Set<object>>();
+const rollbackListenersByUrl = new Map<string, Set<(acknowledged: URLSearchParams) => void>>();
 const mountCountByUrl = new Map<string, number>();
 
 function resolveEndpointIdentity(endpoint: string): string {
     const endpointUrl = new URL(endpoint, window.location.href);
 
     return endpointUrl.pathname + endpointUrl.search;
+}
+
+function applyParamsToSearchParams(
+    target: URLSearchParams,
+    params: Record<string, unknown>
+): void {
+    Object.entries(params).forEach(([key, value]) => {
+        // Remove any leftover scalar or array form of this key so
+        // multi-value filters (`filters[col][]=a&filters[col][]=b`) are
+        // written correctly and can be fully cleared. Also remove
+        // indexed array entries (`filters[col][0]`, `filters[col][1]`)
+        // so clearing a filter fully removes all its values.
+        const indexedPrefix = `${key}[`;
+        const keysToDelete: string[] = [key, `${key}[]`];
+        for (const existingKey of target.keys()) {
+            if (existingKey.startsWith(indexedPrefix)) {
+                keysToDelete.push(existingKey);
+            }
+        }
+        keysToDelete.forEach((k) => target.delete(k));
+
+        if (Array.isArray(value)) {
+            value.forEach((item) => target.append(`${key}[]`, String(item as string)));
+        } else if (value !== '' && value !== null && value !== undefined) {
+            target.set(key, String(value as string));
+        }
+    });
 }
 
 /**
@@ -183,10 +209,10 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     const warnedPropRef = useRef<string | null>(null);
     // Tracks the last explicit endpoint URL this hook instance seeded into the
     // shared endpoint-level query state (`endpointQueryByUrl` and
-    // `acknowledgedQueryByUrl`). Keeping the retained and acknowledged queries
-    // at the endpoint level ensures multiple tables sharing an endpoint stay
-    // consistent across interleaved visits and rollbacks.
+    // `acknowledgedQueryByUrl`), plus a stable token for this hook instance so
+    // Strict Mode cleanup re-seeds if the endpoint maps were cleared.
     const endpointUrlRef = useRef<string | null>(null);
+    const instanceTokenRef = useRef<object>({});
     // Track the last value sent to the server for each debounced field
     const lastSentRef = useRef<{
         search: string;
@@ -431,22 +457,32 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             const currentPathname = window.location.pathname;
             const isSamePath = endpointUrl.pathname === currentPathname;
 
+            const {
+                onStart,
+                onFinish,
+                onSuccess,
+                onError,
+                onHttpException,
+                onNetworkError,
+                onCancel,
+                replace,
+                only,
+                except,
+                ...restVisitOptions
+            } = visitOptions ?? {};
+            const exceptSet = new Set(except ?? []);
+
             // Determine the effective query. For an explicit endpoint we retain
             // state across visits so search→pagination and clear→pagination
             // keep their related parameters. When `url` is omitted, the browser
-            // location is the source of truth.
+            // location is the source of truth. Both paths share pending
+            // parameters via `resolvedEndpoint` so explicit and implicit visits
+            // targeting the same endpoint coordinate cleanly.
+            const resolvedEndpoint = resolveEndpointIdentity(endpoint);
             let currentParams: URLSearchParams;
-            let pendingEndpointParams: Record<string, unknown> | null = null;
-            let resolvedEndpoint: string | null = null;
-            let onlyFromPending: string[] = [dataPropName];
             if (url) {
-                // Resolve the endpoint to a stable identity (pathname + own
-                // query) so relative and absolute URLs resolving to the same
-                // endpoint share retained, acknowledged, and pending state,
-                // while endpoint scopes that differ in query remain distinct.
-                resolvedEndpoint = resolveEndpointIdentity(url);
-
-                if (endpointUrlRef.current !== url) {
+                const seededInstances = seededInstancesByUrl.get(resolvedEndpoint);
+                if (endpointUrlRef.current !== url || !seededInstances?.has(instanceTokenRef.current)) {
                     // Seed this table's initial server state into the shared
                     // endpoint query and acknowledged baseline without
                     // overwriting parameters already established by another
@@ -474,6 +510,9 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     if (!endpointBrowserKeysByUrl.has(resolvedEndpoint)) {
                         endpointBrowserKeysByUrl.set(resolvedEndpoint, new Set<string>());
                     }
+                    const instances = seededInstances ?? new Set<object>();
+                    instances.add(instanceTokenRef.current);
+                    seededInstancesByUrl.set(resolvedEndpoint, instances);
                     endpointUrlRef.current = url;
                 }
                 // Start from our authoritative in-memory state rather than
@@ -489,9 +528,11 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
 
                 if (isSamePath) {
                     const browserParams = new URLSearchParams(window.location.search);
-                    const sharedEntry = pendingEndpointParamsByUrl.get(resolvedEndpoint);
-                    const sharedParams = sharedEntry ? sharedEntry.params : {};
-                    const pendingKeys = new Set(Object.keys(sharedParams));
+                    const sharedByProp = pendingEndpointParamsByUrl.get(resolvedEndpoint) ?? {};
+                    const pendingKeys = new Set<string>();
+                    Object.values(sharedByProp).forEach((propParams) => {
+                        Object.keys(propParams).forEach((k) => pendingKeys.add(k));
+                    });
                     let browserKeys = endpointBrowserKeysByUrl.get(resolvedEndpoint);
                     if (!browserKeys) {
                         browserKeys = new Set<string>();
@@ -539,111 +580,120 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                         browserKeys.add(key);
                     }
                 }
-
-                // Merge shared pending state (from any table instance for
-                // this URL) with this table's new params. Each visit carries
-                // the full merged set so rapid successive visits compose
-                // correctly even when the browser URL lags behind. Track which
-                // data props have unacknowledged changes so the partial reload
-                // refreshes every table whose state is in flight.
-                const sharedEntry = pendingEndpointParamsByUrl.get(resolvedEndpoint);
-                const sharedParams: Record<string, unknown> = sharedEntry
-                    ? sharedEntry.params
-                    : {};
-                const pendingProps = sharedEntry
-                    ? new Set<string>(sharedEntry.pendingProps)
-                    : new Set<string>();
-                pendingProps.add(dataPropName);
-                pendingEndpointParams = {
-                    ...sharedParams,
-                    ...params,
-                };
-                pendingEndpointParamsByUrl.set(resolvedEndpoint, {
-                    params: pendingEndpointParams,
-                    pendingProps: Array.from(pendingProps),
-                });
-                onlyFromPending = Array.from(pendingProps);
             } else {
                 currentParams = new URLSearchParams(window.location.search);
             }
-            Object.entries(pendingEndpointParams ?? params).forEach(([key, value]) => {
-                // Remove any leftover scalar or array form of this key so
-                // multi-value filters (`filters[col][]=a&filters[col][]=b`) are
-                // written correctly and can be fully cleared. Also remove
-                // indexed array entries (`filters[col][0]`, `filters[col][1]`)
-                // so clearing a filter fully removes all its values.
-                const indexedPrefix = `${key}[`;
-                const keysToDelete: string[] = [key, `${key}[]`];
-                for (const existingKey of currentParams.keys()) {
-                    if (existingKey.startsWith(indexedPrefix)) {
-                        keysToDelete.push(existingKey);
-                    }
-                }
-                keysToDelete.forEach((k) => currentParams.delete(k));
 
-                if (Array.isArray(value)) {
-                    value.forEach((item) => currentParams.append(`${key}[]`, String(item as string)));
-                } else if (value !== '' && value !== null && value !== undefined) {
-                    currentParams.set(key, String(value as string));
+            // Merge shared pending state per prop with this table's new params.
+            // Props excluded by `except` are kept pending for a future visit
+            // that can refresh them, rather than being carried or acknowledged.
+            // When `url` is omitted, the browser location is the source of
+            // truth for this table's own prior visits, so only pending edits
+            // from *other* table props sharing the endpoint are overlaid.
+            const existingByProp = pendingEndpointParamsByUrl.get(resolvedEndpoint) ?? {};
+            const nextByProp: Record<string, Record<string, unknown>> = {
+                ...existingByProp,
+                [dataPropName]: url
+                    ? {
+                          ...(existingByProp[dataPropName] ?? {}),
+                          ...params,
+                      }
+                    : { ...params },
+            };
+            pendingEndpointParamsByUrl.set(resolvedEndpoint, nextByProp);
+
+            const carriedByProp: Record<string, Record<string, unknown>> = {};
+            const carriedParams: Record<string, unknown> = {};
+            const onlyFromPending: string[] = [];
+            for (const [prop, propParams] of Object.entries(nextByProp)) {
+                if (exceptSet.has(prop)) {
+                    continue;
                 }
-            });
+                carriedByProp[prop] = propParams;
+                onlyFromPending.push(prop);
+                Object.assign(carriedParams, propParams);
+            }
+
+            applyParamsToSearchParams(currentParams, carriedParams);
 
             // Persist the effective query for explicit endpoints so cleared
             // parameters stay cleared and unrelated state survives pagination.
-            if (resolvedEndpoint) {
+            if (url) {
                 endpointQueryByUrl.set(resolvedEndpoint, currentParams);
             }
-            const visitParamsSnapshot = resolvedEndpoint
-                ? new URLSearchParams(currentParams.toString())
-                : null;
+            const hasExcludedPendingProps =
+                Object.keys(carriedByProp).length < Object.keys(nextByProp).length;
+            const buildAcknowledgedSnapshot = (): URLSearchParams | null => {
+                if (!url) {
+                    return null;
+                }
+                if (!hasExcludedPendingProps) {
+                    return new URLSearchParams(currentParams.toString());
+                }
+                const base = new URLSearchParams(
+                    acknowledgedQueryByUrl.get(resolvedEndpoint)?.toString() ?? ''
+                );
+                applyParamsToSearchParams(base, carriedParams);
+                return base;
+            };
+            const visitParamsSnapshot = buildAcknowledgedSnapshot();
 
-            const {
-                onStart,
-                onFinish,
-                onSuccess,
-                onError,
-                onHttpException,
-                onNetworkError,
-                replace,
-                only,
-                ...restVisitOptions
-            } = visitOptions ?? {};
-
-            // Acknowledge the pending entry this visit published only if it is
-            // still the current one (object identity). A terminal outcome
-            // (success/error/network failure) must not remove a newer visit's
-            // equal-valued entry. When shouldRollback is true, the shared
-            // endpoint query is rolled back to the last server-acknowledged
-            // state so a failed edit is not replayed by a later visit.
+            // Acknowledge the pending entries this visit carried only if each
+            // prop's entry is still the exact one this visit published (object
+            // identity). A terminal outcome must not remove a newer visit's
+            // pending state, nor clear pending props excluded via `except`.
+            // When shouldRollback is true, the shared endpoint query is rolled
+            // back to the last server-acknowledged state so a failed or
+            // canceled edit is not replayed by a later visit.
             const acknowledgePending = (shouldRollback = false) => {
-                if (resolvedEndpoint && pendingEndpointParams) {
-                    const currentShared = pendingEndpointParamsByUrl.get(resolvedEndpoint);
-                    if (currentShared && currentShared.params === pendingEndpointParams) {
+                const currentShared = pendingEndpointParamsByUrl.get(resolvedEndpoint);
+                if (currentShared) {
+                    let removedAny = false;
+                    for (const [prop, propParams] of Object.entries(carriedByProp)) {
+                        if (currentShared[prop] === propParams) {
+                            delete currentShared[prop];
+                            removedAny = true;
+                        }
+                    }
+                    if (Object.keys(currentShared).length === 0) {
                         pendingEndpointParamsByUrl.delete(resolvedEndpoint);
-                        if (shouldRollback) {
+                        if (
+                            shouldRollback &&
+                            removedAny &&
+                            url &&
+                            (mountCountByUrl.get(resolvedEndpoint) ?? 0) > 0
+                        ) {
                             const acknowledged = acknowledgedQueryByUrl.get(resolvedEndpoint);
                             if (acknowledged) {
                                 endpointQueryByUrl.set(
                                     resolvedEndpoint,
                                     new URLSearchParams(acknowledged.toString())
                                 );
+                                rollbackListenersByUrl
+                                    .get(resolvedEndpoint)
+                                    ?.forEach((listener) => listener(acknowledged));
                             }
                         }
                     }
                 }
             };
 
-            // Merge any caller-supplied only with the pending props so no
-            // table with unacknowledged state is omitted from the partial
-            // reload.
-            const mergedOnly = only
-                ? [...new Set([...only, ...onlyFromPending])]
-                : onlyFromPending;
+            // Merge any caller-supplied `only` with the non-excluded pending
+            // props, while preserving `only: []` as a full reload.
+            const mergedOnly =
+                only !== undefined
+                    ? only.length === 0
+                        ? []
+                        : [...new Set([...only, ...onlyFromPending])]
+                    : onlyFromPending.length > 0
+                      ? onlyFromPending
+                      : [dataPropName];
 
             router.visit(endpointUrl.pathname + '?' + currentParams.toString(), {
                 preserveScroll: true,
                 preserveState: true,
                 ...restVisitOptions,
+                ...(except !== undefined ? { except } : {}),
                 only: mergedOnly,
                 replace: overrides.forceReplace ? true : replace ?? overrides.replace ?? false,
                 onStart: () => {
@@ -659,8 +709,13 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     // Remember the exact query that was just accepted by the
                     // server (including any adopted shared pending changes) so
                     // a later failed visit rolls back to this state without
-                    // prematurely acknowledging newer in-flight visits.
-                    if (resolvedEndpoint && visitParamsSnapshot) {
+                    // prematurely acknowledging newer in-flight visits or
+                    // recreating state after the last table unmounts.
+                    if (
+                        url &&
+                        visitParamsSnapshot &&
+                        (mountCountByUrl.get(resolvedEndpoint) ?? 0) > 0
+                    ) {
                         acknowledgedQueryByUrl.set(
                             resolvedEndpoint,
                             new URLSearchParams(visitParamsSnapshot.toString())
@@ -684,6 +739,11 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     acknowledgePending(true);
                     setIsLoading(false);
                     onNetworkError?.(networkError);
+                },
+                onCancel: () => {
+                    acknowledgePending(true);
+                    setIsLoading(false);
+                    onCancel?.();
                 },
             });
         },
@@ -1034,27 +1094,52 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     }, [initialData.meta, visitWithParams, KEYS.page, url]);
 
     useEffect(() => {
-        if (url) {
-            const endpointIdentity = resolveEndpointIdentity(url);
-            mountCountByUrl.set(endpointIdentity, (mountCountByUrl.get(endpointIdentity) ?? 0) + 1);
+        const endpointIdentity = resolveEndpointIdentity(url ?? window.location.pathname);
+        mountCountByUrl.set(endpointIdentity, (mountCountByUrl.get(endpointIdentity) ?? 0) + 1);
+
+        const handleRollback = (acknowledged: URLSearchParams) => {
+            if ('search' in debounceTimersRef.current) {
+                return;
+            }
+            const acknowledgedSearch = acknowledged.get(KEYS.search) ?? '';
+            if (lastSentRef.current.search !== acknowledgedSearch) {
+                lastSentRef.current.search = acknowledgedSearch;
+                setGlobalFilter(acknowledgedSearch);
+                setState((prev) => ({
+                    ...prev,
+                    search: acknowledgedSearch,
+                }));
+            }
+        };
+
+        let listeners = rollbackListenersByUrl.get(endpointIdentity);
+        if (!listeners) {
+            listeners = new Set();
+            rollbackListenersByUrl.set(endpointIdentity, listeners);
         }
+        listeners.add(handleRollback);
+
         return () => {
             Object.values(debounceTimersRef.current).forEach((timer) => clearTimeout(timer));
             debounceTimersRef.current = {};
-            if (url) {
-                const endpointIdentity = resolveEndpointIdentity(url);
-                const remaining = (mountCountByUrl.get(endpointIdentity) ?? 1) - 1;
-                mountCountByUrl.set(endpointIdentity, remaining);
-                if (remaining <= 0) {
-                    mountCountByUrl.delete(endpointIdentity);
-                    pendingEndpointParamsByUrl.delete(endpointIdentity);
-                    endpointQueryByUrl.delete(endpointIdentity);
-                    acknowledgedQueryByUrl.delete(endpointIdentity);
-                    endpointBrowserKeysByUrl.delete(endpointIdentity);
-                }
+
+            listeners.delete(handleRollback);
+            if (listeners.size === 0) {
+                rollbackListenersByUrl.delete(endpointIdentity);
+            }
+
+            const remaining = (mountCountByUrl.get(endpointIdentity) ?? 1) - 1;
+            mountCountByUrl.set(endpointIdentity, remaining);
+            if (remaining <= 0) {
+                mountCountByUrl.delete(endpointIdentity);
+                pendingEndpointParamsByUrl.delete(endpointIdentity);
+                endpointQueryByUrl.delete(endpointIdentity);
+                acknowledgedQueryByUrl.delete(endpointIdentity);
+                endpointBrowserKeysByUrl.delete(endpointIdentity);
+                seededInstancesByUrl.delete(endpointIdentity);
             }
         };
-    }, [url]);
+    }, [url, KEYS.search]);
 
     if (!mountedRef.current) {
         mountedRef.current = true;

@@ -3551,6 +3551,7 @@ describe('namespaced multi-table query state', () => {
     });
 
     it('preserves unrelated current-page params when endpoint shares the page path', () => {
+        global.location.pathname = '/dashboard';
         global.location.search = '?tab=users&users%5Bpage%5D=1';
 
         let usersResult: ReturnType<typeof useDataTable> | null = null;
@@ -3782,7 +3783,8 @@ describe('namespaced multi-table query state', () => {
     });
 
     it('rolls back a failed explicit-URL visit so the failed edit is not replayed', () => {
-        global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
 
         let usersResult: ReturnType<typeof useDataTable> | null = null;
         let postsResult: ReturnType<typeof useDataTable> | null = null;
@@ -3790,12 +3792,12 @@ describe('namespaced multi-table query state', () => {
         const TestWrapper = () => {
             usersResult = useDataTable({
                 data: usersData,
-                url: '/dashboard',
+                url: '/api/tables',
                 dataPropName: 'users',
             });
             postsResult = useDataTable({
                 data: postsData,
-                url: '/api/posts',
+                url: '/api/tables',
                 dataPropName: 'posts',
             });
             return null;
@@ -3824,10 +3826,9 @@ describe('namespaced multi-table query state', () => {
             usersError({});
         });
 
-        // Before the browser URL changes, posts visits a different-path
-        // endpoint where browser reconciliation is skipped. The failed
-        // users[page]=2 must NOT be in posts' outgoing URL because it was
-        // rolled back.
+        // Posts visits the same different-path endpoint where browser
+        // reconciliation is skipped. The failed users[page]=2 must NOT be in
+        // posts' outgoing URL because it was rolled back.
         act(() => postsResult!.handlePageChange(2));
         const postsPage2 = vi
             .mocked(router.visit)
@@ -3842,7 +3843,8 @@ describe('namespaced multi-table query state', () => {
     });
 
     it('rolls back after a network failure on an explicit-URL visit', () => {
-        global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
 
         let usersResult: ReturnType<typeof useDataTable> | null = null;
         let postsResult: ReturnType<typeof useDataTable> | null = null;
@@ -3850,12 +3852,12 @@ describe('namespaced multi-table query state', () => {
         const TestWrapper = () => {
             usersResult = useDataTable({
                 data: usersData,
-                url: '/dashboard',
+                url: '/api/tables',
                 dataPropName: 'users',
             });
             postsResult = useDataTable({
                 data: postsData,
-                url: '/api/posts',
+                url: '/api/tables',
                 dataPropName: 'posts',
             });
             return null;
@@ -3883,7 +3885,7 @@ describe('namespaced multi-table query state', () => {
             usersNetworkError(new Error('Network error'));
         });
 
-        // Posts visits a different-path endpoint. The failed users[page]=2
+        // Posts visits the same different-path endpoint. The failed users[page]=2
         // must NOT be in posts' outgoing URL.
         act(() => postsResult!.handlePageChange(2));
         const postsPage2 = vi
@@ -3899,7 +3901,8 @@ describe('namespaced multi-table query state', () => {
     });
 
     it('rolls back after an HTTP exception on an explicit-URL visit', () => {
-        global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
 
         let usersResult: ReturnType<typeof useDataTable> | null = null;
         let postsResult: ReturnType<typeof useDataTable> | null = null;
@@ -3907,12 +3910,12 @@ describe('namespaced multi-table query state', () => {
         const TestWrapper = () => {
             usersResult = useDataTable({
                 data: usersData,
-                url: '/dashboard',
+                url: '/api/tables',
                 dataPropName: 'users',
             });
             postsResult = useDataTable({
                 data: postsData,
-                url: '/api/posts',
+                url: '/api/tables',
                 dataPropName: 'posts',
             });
             return null;
@@ -3940,7 +3943,7 @@ describe('namespaced multi-table query state', () => {
             usersHttpException({ status: 422 });
         });
 
-        // Posts visits a different-path endpoint. The failed users[page]=2
+        // Posts visits the same different-path endpoint. The failed users[page]=2
         // must NOT be in posts' outgoing URL.
         act(() => postsResult!.handlePageChange(2));
         const postsPage2 = vi
@@ -3956,6 +3959,7 @@ describe('namespaced multi-table query state', () => {
     });
 
     it('includes pending table props in custom visitOptions.only', () => {
+        global.location.pathname = '/dashboard';
         global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
 
         let usersResult: ReturnType<typeof useDataTable> | null = null;
@@ -3971,7 +3975,7 @@ describe('namespaced multi-table query state', () => {
                 data: postsData,
                 url: '/dashboard',
                 dataPropName: 'posts',
-                visitOptions: { only: ['posts'] },
+                visitOptions: { only: ['summary', 'posts'] },
             });
             return null;
         };
@@ -3987,8 +3991,8 @@ describe('namespaced multi-table query state', () => {
             );
         expect(usersPage2.length).toBeGreaterThan(0);
 
-        // Posts visits with a custom only: ['posts']. The merged only must
-        // still include 'users' because users has unacknowledged pending state.
+        // Posts visits with a custom only: ['summary', 'posts']. The merged
+        // only must preserve 'summary' and still include 'users'.
         act(() => postsResult!.handlePageChange(2));
         const postsPage2 = vi
             .mocked(router.visit)
@@ -4000,7 +4004,7 @@ describe('namespaced multi-table query state', () => {
         const only = postsPage2[postsPage2.length - 1][1]?.only as
             | string[]
             | undefined;
-        expect(only).toEqual(expect.arrayContaining(['users', 'posts']));
+        expect(only).toEqual(expect.arrayContaining(['summary', 'users', 'posts']));
     });
 
     it('rolls back shared endpoint state when a second table adopts pending changes and fails', () => {
@@ -4129,6 +4133,272 @@ describe('namespaced multi-table query state', () => {
         expect(nextUrl).toContain('users%5Bsearch%5D=bob');
         expect(nextUrl).toContain('posts%5Bpage%5D=2');
         expect(nextUrl).not.toContain('users%5Bpage%5D=3');
+    });
+
+    it('shares pending edits between explicit and implicit visits to the same endpoint', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/dashboard',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                dataPropName: 'posts',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // Explicit-URL table requests page 2 (pending).
+        act(() => usersResult!.handlePageChange(2));
+
+        // Implicit-URL table on the same path requests page 3 before response.
+        act(() => postsResult!.handlePageChange(3));
+        const lastCall = vi.mocked(router.visit).mock.calls.at(-1);
+        const lastUrl = lastCall?.[0] as string;
+        const only = lastCall?.[1]?.only as string[] | undefined;
+
+        expect(lastUrl).toContain('users%5Bpage%5D=2');
+        expect(lastUrl).toContain('posts%5Bpage%5D=3');
+        expect(only).toEqual(expect.arrayContaining(['users', 'posts']));
+    });
+
+    it('discards canceled pending edits when no successor adopted them', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/api/tables',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                url: '/api/tables',
+                dataPropName: 'posts',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => usersResult!.handlePageChange(2));
+        const cancelCb = vi.mocked(router.visit).mock.calls.at(-1)?.[1]?.onCancel as
+            | (() => void)
+            | undefined;
+        expect(cancelCb).toBeDefined();
+        act(() => {
+            cancelCb!();
+        });
+
+        vi.mocked(router.visit).mockClear();
+        act(() => postsResult!.handleSortChange([{ id: 'title', desc: false }]));
+        const nextUrl = vi.mocked(router.visit).mock.calls[0][0] as string;
+        expect(nextUrl).not.toContain('users%5Bpage%5D=2');
+    });
+
+    it('restores the search control value when a visit fails and rolls back', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
+
+        const initialWithSearch: DataTableResult<TestUser> = {
+            ...usersData,
+            query: {
+                ...usersData.query,
+                search: 'alice',
+            },
+        };
+
+        let usersResult: ReturnType<typeof useDataTable<TestUser>> | null = null;
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: initialWithSearch,
+                url: '/api/tables',
+                dataPropName: 'users',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        expect(usersResult!.state.search).toBe('alice');
+
+        act(() => {
+            usersResult!.handleSearchChange('bob');
+            vi.advanceTimersByTime(300);
+        });
+        expect(usersResult!.state.search).toBe('bob');
+
+        const networkErrCb = vi.mocked(router.visit).mock.calls.at(-1)?.[1]
+            ?.onNetworkError as ((err: Error) => void) | undefined;
+        expect(networkErrCb).toBeDefined();
+        act(() => {
+            networkErrCb!(new Error('Network down'));
+        });
+
+        expect(usersResult!.state.search).toBe('alice');
+    });
+
+    it('preserves visitOptions.only: [] as a full reload', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/dashboard',
+                dataPropName: 'users',
+                visitOptions: { only: [] },
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => usersResult!.handlePageChange(2));
+        const only = vi.mocked(router.visit).mock.calls.at(-1)?.[1]?.only;
+        expect(only).toEqual([]);
+    });
+
+    it('does not acknowledge pending edits for props excluded by visitOptions.except', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/api/tables',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                url: '/api/tables',
+                dataPropName: 'posts',
+                visitOptions: { except: ['users'] },
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // Users changes page to 2 (pending).
+        act(() => usersResult!.handlePageChange(2));
+
+        // Posts visits with except: ['users'] — must NOT include users in only
+        // and must NOT clear users' pending state on success.
+        act(() => postsResult!.handlePageChange(2));
+        const postsCall = vi.mocked(router.visit).mock.calls.at(-1);
+        const postsOnly = postsCall?.[1]?.only as string[] | undefined;
+        const postsExcept = postsCall?.[1]?.except as string[] | undefined;
+        expect(postsOnly).toEqual(['posts']);
+        expect(postsExcept).toEqual(['users']);
+
+        const postsSuccess = postsCall?.[1]?.onSuccess as (() => void) | undefined;
+        act(() => {
+            postsSuccess!();
+        });
+
+        // A subsequent users sort still includes 'users' in only and carries
+        // users[page]=2 because it was not acknowledged by posts' excluded visit.
+        vi.mocked(router.visit).mockClear();
+        act(() => usersResult!.handleSortChange([{ id: 'name', desc: false }]));
+        const nextCall = vi.mocked(router.visit).mock.calls[0];
+        const nextUrl = nextCall[0] as string;
+        expect(nextUrl).toContain('users%5Bpage%5D=2');
+        expect(nextCall[1]?.only).toEqual(expect.arrayContaining(['users']));
+
+        // If that users visit fails, users[page]=2 is still rolled back to 1
+        // because posts' excluded visit did not mark it acknowledged.
+        const usersError = nextCall[1]?.onError as ((errors: unknown) => void) | undefined;
+        act(() => {
+            usersError!({});
+        });
+        vi.mocked(router.visit).mockClear();
+        act(() => postsResult!.handlePageChange(3));
+        const afterRollbackUrl = vi.mocked(router.visit).mock.calls[0][0] as string;
+        expect(afterRollbackUrl).not.toContain('users%5Bpage%5D=2');
+    });
+
+    it('does not recreate acknowledged endpoint state when onSuccess fires after unmount', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/api/unmount-test',
+                dataPropName: 'users',
+            });
+            return null;
+        };
+        const { unmount } = render(<TestWrapper />);
+
+        act(() => usersResult!.handlePageChange(2));
+        const onSuccess = vi.mocked(router.visit).mock.calls.at(-1)?.[1]?.onSuccess as
+            | (() => void)
+            | undefined;
+
+        // Unmount before the server responds, then fire late onSuccess.
+        unmount();
+        act(() => {
+            onSuccess!();
+        });
+
+        // Re-mounting should seed fresh from initialData (page 1), not stale page 2.
+        vi.mocked(router.visit).mockClear();
+        render(<TestWrapper />);
+        act(() => usersResult!.handleSortChange([{ id: 'name', desc: false }]));
+        const nextUrl = vi.mocked(router.visit).mock.calls[0][0] as string;
+        expect(nextUrl).toContain('users%5Bpage%5D=1');
+        expect(nextUrl).not.toContain('users%5Bpage%5D=2');
+    });
+
+    it('re-seeds endpoint query parameters after Strict Mode cleanup', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
+
+        const outOfRangeData: DataTableResult<TestUser> = {
+            ...usersData,
+            meta: {
+                ...usersData.meta,
+                current_page: 5,
+                last_page: 2,
+            },
+        };
+
+        let usersResult: ReturnType<typeof useDataTable<TestUser>> | null = null;
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: outOfRangeData,
+                url: '/api/users?scope=staff',
+                dataPropName: 'users',
+            });
+            return null;
+        };
+
+        render(
+            <React.StrictMode>
+                <TestWrapper />
+            </React.StrictMode>
+        );
+
+        vi.mocked(router.visit).mockClear();
+        act(() => usersResult!.handlePageChange(2));
+        const nextUrl = vi.mocked(router.visit).mock.calls[0][0] as string;
+        expect(nextUrl).toContain('scope=staff');
+        expect(nextUrl).toContain('users%5Bpage%5D=2');
     });
 });
 
