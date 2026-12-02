@@ -3780,5 +3780,227 @@ describe('namespaced multi-table query state', () => {
         const usersPageParam = new URL(usersUrl, 'http://localhost').searchParams.get('users[page]');
         expect(usersPageParam).toBe('5');
     });
+
+    it('rolls back a failed explicit-URL visit so the failed edit is not replayed', () => {
+        global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/dashboard',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                url: '/api/posts',
+                dataPropName: 'posts',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // Users changes page to 2 (pending).
+        act(() => usersResult!.handlePageChange(2));
+        const usersPage2 = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call) =>
+                    typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=2')
+            );
+        expect(usersPage2.length).toBeGreaterThan(0);
+
+        // Simulate a validation error (422) — the visit fails.
+        const usersError = usersPage2[usersPage2.length - 1][1]?.onError as
+            | ((errors: unknown) => void)
+            | undefined;
+        expect(usersError).toBeDefined();
+        act(() => {
+            if (!usersError) {
+                throw new Error('Expected users onError callback to be registered');
+            }
+            usersError({});
+        });
+
+        // Before the browser URL changes, posts visits a different-path
+        // endpoint where browser reconciliation is skipped. The failed
+        // users[page]=2 must NOT be in posts' outgoing URL because it was
+        // rolled back.
+        act(() => postsResult!.handlePageChange(2));
+        const postsPage2 = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call) =>
+                    typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=2')
+            );
+        expect(postsPage2.length).toBeGreaterThan(0);
+        const postsUrl = postsPage2[postsPage2.length - 1][0];
+        expect(postsUrl).toContain('posts%5Bpage%5D=2');
+        expect(postsUrl).not.toContain('users%5Bpage%5D=2');
+    });
+
+    it('rolls back after a network failure on an explicit-URL visit', () => {
+        global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/dashboard',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                url: '/api/posts',
+                dataPropName: 'posts',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // Users changes page to 2 (pending).
+        act(() => usersResult!.handlePageChange(2));
+        const usersPage2 = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call) =>
+                    typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=2')
+            );
+        expect(usersPage2.length).toBeGreaterThan(0);
+
+        // Simulate a network failure — the visit fails.
+        const usersNetworkError = usersPage2[usersPage2.length - 1][1]
+            ?.onNetworkError as ((error: Error) => void) | undefined;
+        expect(usersNetworkError).toBeDefined();
+        act(() => {
+            if (!usersNetworkError) {
+                throw new Error('Expected users onNetworkError callback to be registered');
+            }
+            usersNetworkError(new Error('Network error'));
+        });
+
+        // Posts visits a different-path endpoint. The failed users[page]=2
+        // must NOT be in posts' outgoing URL.
+        act(() => postsResult!.handlePageChange(2));
+        const postsPage2 = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call) =>
+                    typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=2')
+            );
+        expect(postsPage2.length).toBeGreaterThan(0);
+        const postsUrl = postsPage2[postsPage2.length - 1][0];
+        expect(postsUrl).toContain('posts%5Bpage%5D=2');
+        expect(postsUrl).not.toContain('users%5Bpage%5D=2');
+    });
+
+    it('rolls back after an HTTP exception on an explicit-URL visit', () => {
+        global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/dashboard',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                url: '/api/posts',
+                dataPropName: 'posts',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // Users changes page to 2 (pending).
+        act(() => usersResult!.handlePageChange(2));
+        const usersPage2 = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call) =>
+                    typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=2')
+            );
+        expect(usersPage2.length).toBeGreaterThan(0);
+
+        // Simulate an HTTP exception — the visit fails.
+        const usersHttpException = usersPage2[usersPage2.length - 1][1]
+            ?.onHttpException as ((response: unknown) => void) | undefined;
+        expect(usersHttpException).toBeDefined();
+        act(() => {
+            if (!usersHttpException) {
+                throw new Error('Expected users onHttpException callback to be registered');
+            }
+            usersHttpException({ status: 422 });
+        });
+
+        // Posts visits a different-path endpoint. The failed users[page]=2
+        // must NOT be in posts' outgoing URL.
+        act(() => postsResult!.handlePageChange(2));
+        const postsPage2 = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call) =>
+                    typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=2')
+            );
+        expect(postsPage2.length).toBeGreaterThan(0);
+        const postsUrl = postsPage2[postsPage2.length - 1][0];
+        expect(postsUrl).toContain('posts%5Bpage%5D=2');
+        expect(postsUrl).not.toContain('users%5Bpage%5D=2');
+    });
+
+    it('includes pending table props in custom visitOptions.only', () => {
+        global.location.search = '?users%5Bpage%5D=1&posts%5Bpage%5D=1';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/dashboard',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                url: '/dashboard',
+                dataPropName: 'posts',
+                visitOptions: { only: ['posts'] },
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // Users changes page to 2 (pending).
+        act(() => usersResult!.handlePageChange(2));
+        const usersPage2 = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call) =>
+                    typeof call[0] === 'string' && call[0].includes('users%5Bpage%5D=2')
+            );
+        expect(usersPage2.length).toBeGreaterThan(0);
+
+        // Posts visits with a custom only: ['posts']. The merged only must
+        // still include 'users' because users has unacknowledged pending state.
+        act(() => postsResult!.handlePageChange(2));
+        const postsPage2 = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call) =>
+                    typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=2')
+            );
+        expect(postsPage2.length).toBeGreaterThan(0);
+        const only = postsPage2[postsPage2.length - 1][1]?.only as
+            | string[]
+            | undefined;
+        expect(only).toEqual(expect.arrayContaining(['users', 'posts']));
+    });
 });
 

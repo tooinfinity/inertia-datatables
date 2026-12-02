@@ -180,6 +180,11 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     const endpointQueryRef = useRef<URLSearchParams | null>(null);
     const endpointBrowserKeysRef = useRef(new Set<string>());
     const endpointUrlRef = useRef<string | null>(null);
+    // Last server-acknowledged query for this table's endpoint. Used to roll
+    // back endpointQueryRef.current when a visit fails so a failed edit is not
+    // replayed by a later visit. Updated on successful visits and whenever the
+    // server response reconciles the retained endpoint query.
+    const acknowledgedQueryRef = useRef<URLSearchParams | null>(null);
     // Track the last value sent to the server for each debounced field
     const lastSentRef = useRef<{
         search: string;
@@ -450,6 +455,9 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                         initialData.query,
                         KEYS
                     );
+                    acknowledgedQueryRef.current = new URLSearchParams(
+                        endpointQueryRef.current.toString(),
+                    );
                     endpointBrowserKeysRef.current.clear();
                     endpointUrlRef.current = url;
                 }
@@ -579,21 +587,35 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             // Acknowledge the pending entry this visit published only if it is
             // still the current one (object identity). A terminal outcome
             // (success/error/network failure) must not remove a newer visit's
-            // equal-valued entry.
-            const acknowledgePending = () => {
+            // equal-valued entry. When shouldRollback is true, the retained
+            // endpoint query is rolled back to the last server-acknowledged
+            // state so a failed edit is not replayed by a later visit.
+            const acknowledgePending = (shouldRollback = false) => {
                 if (resolvedEndpoint && pendingEndpointParams) {
                     const currentShared = pendingEndpointParamsByUrl.get(resolvedEndpoint);
                     if (currentShared && currentShared.params === pendingEndpointParams) {
                         pendingEndpointParamsByUrl.delete(resolvedEndpoint);
+                        if (shouldRollback && acknowledgedQueryRef.current) {
+                            endpointQueryRef.current = new URLSearchParams(
+                                acknowledgedQueryRef.current.toString(),
+                            );
+                        }
                     }
                 }
             };
+
+            // Merge any caller-supplied only with the pending props so no
+            // table with unacknowledged state is omitted from the partial
+            // reload.
+            const mergedOnly = only
+                ? [...new Set([...only, ...onlyFromPending])]
+                : onlyFromPending;
 
             router.visit(endpointUrl.pathname + '?' + currentParams.toString(), {
                 preserveScroll: true,
                 preserveState: true,
                 ...restVisitOptions,
-                only: only ?? onlyFromPending,
+                only: mergedOnly,
                 replace: overrides.forceReplace ? true : replace ?? overrides.replace ?? false,
                 onStart: () => {
                     setIsLoading(true);
@@ -605,21 +627,27 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     onFinish?.();
                 },
                 onSuccess: () => {
-                    acknowledgePending();
+                    // Remember the query that was just accepted by the server
+                    // so a later failed visit can roll back to this state.
+                    acknowledgedQueryRef.current = new URLSearchParams(
+                        endpointQueryRef.current?.toString() ?? '',
+                    );
+                    acknowledgePending(false);
                     onSuccess?.();
                 },
                 onError: (errors: DataTableErrors) => {
-                    acknowledgePending();
+                    acknowledgePending(true);
                     setIsLoading(false);
                     setError(errors);
                     onError?.(errors);
                 },
                 onHttpException: (response: DataTableHttpException) => {
+                    acknowledgePending(true);
                     setIsLoading(false);
                     onHttpException?.(response);
                 },
                 onNetworkError: (networkError: Error) => {
-                    acknowledgePending();
+                    acknowledgePending(true);
                     setIsLoading(false);
                     onNetworkError?.(networkError);
                 },
@@ -929,6 +957,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             }
 
             endpointQueryRef.current = nextQuery;
+            acknowledgedQueryRef.current = new URLSearchParams(nextQuery.toString());
         }
     }, [initialData.query, KEYS, url]);
 
