@@ -195,8 +195,12 @@ final readonly class DataTable
             throw new InvalidArgumentException('DataTable key must be a non-empty string without dots, spaces, or brackets.');
         }
 
-        if (in_array($key, $this->reservedTableKeys(), true)) {
-            throw new InvalidArgumentException('DataTable key cannot be a reserved global query-parameter name: page, per_page, search, searches, sort, or filters.');
+        $reservedKeys = $this->reservedTableKeys();
+
+        if (in_array($key, $reservedKeys, true)) {
+            throw new InvalidArgumentException(
+                sprintf('DataTable key cannot be a reserved global query-parameter name: %s.', implode(', ', $reservedKeys))
+            );
         }
 
         return new self(
@@ -241,18 +245,11 @@ final readonly class DataTable
      * a top-level query parameter both a scalar (unkeyed table) and an array
      * (keyed table) in the same URL, which PHP's query parser cannot represent.
      *
-     * @return array<string>
+     * @return array<int, string>
      */
     private function reservedTableKeys(): array
     {
-        return [
-            'page',
-            'per_page',
-            'search',
-            'searches',
-            'sort',
-            'filters',
-        ];
+        return array_values(QueryConfig::fromConfig()->toQueryKeys());
     }
 
     /**

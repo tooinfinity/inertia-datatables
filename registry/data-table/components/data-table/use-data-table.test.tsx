@@ -4002,5 +4002,133 @@ describe('namespaced multi-table query state', () => {
             | undefined;
         expect(only).toEqual(expect.arrayContaining(['users', 'posts']));
     });
+
+    it('rolls back shared endpoint state when a second table adopts pending changes and fails', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/api/tables',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                url: '/api/tables',
+                dataPropName: 'posts',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // 1. Users changes its search to "bob" (pending).
+        act(() => {
+            usersResult!.handleSearchChange('bob');
+            vi.advanceTimersByTime(300);
+        });
+        const usersSearchCalls = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call) =>
+                    typeof call[0] === 'string' && call[0].includes('users%5Bsearch%5D=bob')
+            );
+        expect(usersSearchCalls.length).toBeGreaterThan(0);
+
+        // 2. Before users' request completes, posts makes a visit that adopts users[search]=bob.
+        act(() => postsResult!.handlePageChange(2));
+        const postsPage2Calls = vi
+            .mocked(router.visit)
+            .mock.calls.filter(
+                (call) =>
+                    typeof call[0] === 'string' && call[0].includes('posts%5Bpage%5D=2')
+            );
+        expect(postsPage2Calls.length).toBeGreaterThan(0);
+        expect(postsPage2Calls[postsPage2Calls.length - 1][0]).toContain(
+            'users%5Bsearch%5D=bob'
+        );
+
+        // 3. Posts' visit fails.
+        const postsError = postsPage2Calls[postsPage2Calls.length - 1][1]?.onError as
+            | ((errors: unknown) => void)
+            | undefined;
+        expect(postsError).toBeDefined();
+        act(() => {
+            postsError!({});
+        });
+
+        // 4. Users subsequently makes another request (pagination).
+        // Neither the failed users[search]=bob nor posts[page]=2 should be replayed.
+        vi.mocked(router.visit).mockClear();
+        act(() => usersResult!.handlePageChange(2));
+        expect(vi.mocked(router.visit)).toHaveBeenCalledTimes(1);
+        const nextUsersUrl = vi.mocked(router.visit).mock.calls[0][0] as string;
+        expect(nextUsersUrl).toContain('users%5Bpage%5D=2');
+        expect(nextUsersUrl).not.toContain('users%5Bsearch%5D=bob');
+        expect(nextUsersUrl).not.toContain('posts%5Bpage%5D=2');
+    });
+
+    it('updates shared acknowledged state when a second table succeeds after adopting pending changes', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let postsResult: ReturnType<typeof useDataTable> | null = null;
+
+        const TestWrapper = () => {
+            usersResult = useDataTable({
+                data: usersData,
+                url: '/api/tables',
+                dataPropName: 'users',
+            });
+            postsResult = useDataTable({
+                data: postsData,
+                url: '/api/tables',
+                dataPropName: 'posts',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // 1. Users changes its search to "bob" (pending).
+        act(() => {
+            usersResult!.handleSearchChange('bob');
+            vi.advanceTimersByTime(300);
+        });
+
+        // 2. Before users' request completes, posts adopts users[search]=bob and succeeds.
+        act(() => postsResult!.handlePageChange(2));
+        const postsCall = vi.mocked(router.visit).mock.calls.at(-1);
+        const postsSuccess = postsCall?.[1]?.onSuccess as (() => void) | undefined;
+        expect(postsSuccess).toBeDefined();
+        act(() => {
+            postsSuccess!();
+        });
+
+        // 3. Users makes a new visit (page 3) which fails.
+        act(() => usersResult!.handlePageChange(3));
+        const usersPage3Call = vi.mocked(router.visit).mock.calls.at(-1);
+        const usersPage3Error = usersPage3Call?.[1]?.onError as
+            | ((errors: unknown) => void)
+            | undefined;
+        expect(usersPage3Error).toBeDefined();
+        act(() => {
+            usersPage3Error!({});
+        });
+
+        // 4. Users makes a subsequent visit (sort): the previously acknowledged
+        // users[search]=bob and posts[page]=2 must be preserved, while failed
+        // users[page]=3 must be rolled back.
+        vi.mocked(router.visit).mockClear();
+        act(() => usersResult!.handleSortChange([{ id: 'name', desc: false }]));
+        expect(vi.mocked(router.visit)).toHaveBeenCalledTimes(1);
+        const nextUrl = vi.mocked(router.visit).mock.calls[0][0] as string;
+        expect(nextUrl).toContain('users%5Bsearch%5D=bob');
+        expect(nextUrl).toContain('posts%5Bpage%5D=2');
+        expect(nextUrl).not.toContain('users%5Bpage%5D=3');
+    });
 });
 

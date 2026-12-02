@@ -92,6 +92,13 @@ describe('namespaced query parsing', function (): void {
         }
     });
 
+    it('rejects table keys matching custom configured query-parameter names', function (): void {
+        config()->set('inertia-datatables.query.page', 'offset');
+
+        expect(fn (): DataTable => DataTable::query(User::query())->key('offset'))
+            ->toThrow(InvalidArgumentException::class, 'offset');
+    });
+
     it('accepts simple table keys', function (): void {
         $table = DataTable::query(User::query())->key('users');
         expect($table)->toBeInstanceOf(DataTable::class);

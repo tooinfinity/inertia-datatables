@@ -121,7 +121,16 @@ const pendingEndpointParamsByUrl = new Map<string, {
     params: Record<string, unknown>;
     pendingProps: string[];
 }>();
+const endpointQueryByUrl = new Map<string, URLSearchParams>();
+const acknowledgedQueryByUrl = new Map<string, URLSearchParams>();
+const endpointBrowserKeysByUrl = new Map<string, Set<string>>();
 const mountCountByUrl = new Map<string, number>();
+
+function resolveEndpointIdentity(endpoint: string): string {
+    const endpointUrl = new URL(endpoint, window.location.href);
+
+    return endpointUrl.pathname + endpointUrl.search;
+}
 
 /**
  * Reads the current Inertia page props without requiring an Inertia context.
@@ -172,19 +181,12 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     const debounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
     const sortingRef = useRef<SortingState>([]);
     const warnedPropRef = useRef<string | null>(null);
-    // Effective query params for an explicit endpoint URL, retained across
-    // sequential visits so search→pagination and clear→pagination keep their
-    // related parameters instead of rebuilding from the configured URL each
-    // time. When `url` is omitted the browser location is the source of truth,
-    // so we only track state for explicit endpoints.
-    const endpointQueryRef = useRef<URLSearchParams | null>(null);
-    const endpointBrowserKeysRef = useRef(new Set<string>());
+    // Tracks the last explicit endpoint URL this hook instance seeded into the
+    // shared endpoint-level query state (`endpointQueryByUrl` and
+    // `acknowledgedQueryByUrl`). Keeping the retained and acknowledged queries
+    // at the endpoint level ensures multiple tables sharing an endpoint stay
+    // consistent across interleaved visits and rollbacks.
     const endpointUrlRef = useRef<string | null>(null);
-    // Last server-acknowledged query for this table's endpoint. Used to roll
-    // back endpointQueryRef.current when a visit fails so a failed edit is not
-    // replayed by a later visit. Updated on successful visits and whenever the
-    // server response reconciles the retained endpoint query.
-    const acknowledgedQueryRef = useRef<URLSearchParams | null>(null);
     // Track the last value sent to the server for each debounced field
     const lastSentRef = useRef<{
         search: string;
@@ -440,25 +442,38 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             if (url) {
                 // Resolve the endpoint to a stable identity (pathname + own
                 // query) so relative and absolute URLs resolving to the same
-                // endpoint share pending updates, while endpoint scopes that
-                // differ in query remain distinct.
-                resolvedEndpoint =
-                    endpointUrl.pathname + (endpointUrl.search ? '?' + endpointUrl.search : '');
+                // endpoint share retained, acknowledged, and pending state,
+                // while endpoint scopes that differ in query remain distinct.
+                resolvedEndpoint = resolveEndpointIdentity(url);
 
                 if (endpointUrlRef.current !== url) {
-                    // New endpoint: start from its own query parameters, then
-                    // seed any DataTable-owned parameters from the initial
-                    // server state that are not already configured on the
-                    // endpoint URL itself.
-                    endpointQueryRef.current = seedEndpointQuery(
-                        new URLSearchParams(endpointUrl.search),
+                    // Seed this table's initial server state into the shared
+                    // endpoint query and acknowledged baseline without
+                    // overwriting parameters already established by another
+                    // table sharing the same endpoint.
+                    const existingQuery = endpointQueryByUrl.get(resolvedEndpoint);
+                    const seededQuery = seedEndpointQuery(
+                        existingQuery
+                            ? new URLSearchParams(existingQuery.toString())
+                            : new URLSearchParams(endpointUrl.search),
                         initialData.query,
                         KEYS
                     );
-                    acknowledgedQueryRef.current = new URLSearchParams(
-                        endpointQueryRef.current.toString(),
+                    endpointQueryByUrl.set(resolvedEndpoint, seededQuery);
+
+                    const existingAcknowledged = acknowledgedQueryByUrl.get(resolvedEndpoint);
+                    const seededAcknowledged = seedEndpointQuery(
+                        existingAcknowledged
+                            ? new URLSearchParams(existingAcknowledged.toString())
+                            : new URLSearchParams(endpointUrl.search),
+                        initialData.query,
+                        KEYS
                     );
-                    endpointBrowserKeysRef.current.clear();
+                    acknowledgedQueryByUrl.set(resolvedEndpoint, seededAcknowledged);
+
+                    if (!endpointBrowserKeysByUrl.has(resolvedEndpoint)) {
+                        endpointBrowserKeysByUrl.set(resolvedEndpoint, new Set<string>());
+                    }
                     endpointUrlRef.current = url;
                 }
                 // Start from our authoritative in-memory state rather than
@@ -468,13 +483,20 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 // another table's stale state. We only overlay browser values
                 // that differ from our state (genuine external changes such
                 // as back/forward navigation), never our own pending changes.
-                currentParams = new URLSearchParams(endpointQueryRef.current?.toString() ?? '');
+                currentParams = new URLSearchParams(
+                    endpointQueryByUrl.get(resolvedEndpoint)?.toString() ?? ''
+                );
 
                 if (isSamePath) {
                     const browserParams = new URLSearchParams(window.location.search);
                     const sharedEntry = pendingEndpointParamsByUrl.get(resolvedEndpoint);
                     const sharedParams = sharedEntry ? sharedEntry.params : {};
                     const pendingKeys = new Set(Object.keys(sharedParams));
+                    let browserKeys = endpointBrowserKeysByUrl.get(resolvedEndpoint);
+                    if (!browserKeys) {
+                        browserKeys = new Set<string>();
+                        endpointBrowserKeysByUrl.set(resolvedEndpoint, browserKeys);
+                    }
 
                     // Group browser params by key, preserving all values for
                     // multi-value params (e.g. filters[col][]=a&filters[col][]=b).
@@ -505,16 +527,16 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
 
                     // Handle external removals: tracked browser keys no longer
                     // present in the URL (unless we have a pending change).
-                    for (const key of endpointBrowserKeysRef.current) {
+                    for (const key of browserKeys) {
                         if (!browserParams.has(key) && !pendingKeys.has(key)) {
                             currentParams.delete(key);
-                            endpointBrowserKeysRef.current.delete(key);
+                            browserKeys.delete(key);
                         }
                     }
 
                     // Track new browser keys for future removal detection.
                     for (const key of browserParams.keys()) {
-                        endpointBrowserKeysRef.current.add(key);
+                        browserKeys.add(key);
                     }
                 }
 
@@ -568,9 +590,12 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
 
             // Persist the effective query for explicit endpoints so cleared
             // parameters stay cleared and unrelated state survives pagination.
-            if (url) {
-                endpointQueryRef.current = currentParams;
+            if (resolvedEndpoint) {
+                endpointQueryByUrl.set(resolvedEndpoint, currentParams);
             }
+            const visitParamsSnapshot = resolvedEndpoint
+                ? new URLSearchParams(currentParams.toString())
+                : null;
 
             const {
                 onStart,
@@ -587,7 +612,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             // Acknowledge the pending entry this visit published only if it is
             // still the current one (object identity). A terminal outcome
             // (success/error/network failure) must not remove a newer visit's
-            // equal-valued entry. When shouldRollback is true, the retained
+            // equal-valued entry. When shouldRollback is true, the shared
             // endpoint query is rolled back to the last server-acknowledged
             // state so a failed edit is not replayed by a later visit.
             const acknowledgePending = (shouldRollback = false) => {
@@ -595,10 +620,14 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     const currentShared = pendingEndpointParamsByUrl.get(resolvedEndpoint);
                     if (currentShared && currentShared.params === pendingEndpointParams) {
                         pendingEndpointParamsByUrl.delete(resolvedEndpoint);
-                        if (shouldRollback && acknowledgedQueryRef.current) {
-                            endpointQueryRef.current = new URLSearchParams(
-                                acknowledgedQueryRef.current.toString(),
-                            );
+                        if (shouldRollback) {
+                            const acknowledged = acknowledgedQueryByUrl.get(resolvedEndpoint);
+                            if (acknowledged) {
+                                endpointQueryByUrl.set(
+                                    resolvedEndpoint,
+                                    new URLSearchParams(acknowledged.toString())
+                                );
+                            }
                         }
                     }
                 }
@@ -627,11 +656,16 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     onFinish?.();
                 },
                 onSuccess: () => {
-                    // Remember the query that was just accepted by the server
-                    // so a later failed visit can roll back to this state.
-                    acknowledgedQueryRef.current = new URLSearchParams(
-                        endpointQueryRef.current?.toString() ?? '',
-                    );
+                    // Remember the exact query that was just accepted by the
+                    // server (including any adopted shared pending changes) so
+                    // a later failed visit rolls back to this state without
+                    // prematurely acknowledging newer in-flight visits.
+                    if (resolvedEndpoint && visitParamsSnapshot) {
+                        acknowledgedQueryByUrl.set(
+                            resolvedEndpoint,
+                            new URLSearchParams(visitParamsSnapshot.toString())
+                        );
+                    }
                     acknowledgePending(false);
                     onSuccess?.();
                 },
@@ -908,56 +942,67 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
         // state so pagination and other visits use the current values rather
         // than a stale cached value. Pending debounced drafts are preserved so
         // in-flight typing is not reverted by a server response.
-        if (url && endpointQueryRef.current) {
-            const nextQuery = new URLSearchParams(endpointQueryRef.current.toString());
+        if (url) {
+            const endpointIdentity = resolveEndpointIdentity(url);
+            const reconcileQuery = (existing: URLSearchParams): URLSearchParams => {
+                const nextQuery = new URLSearchParams(existing.toString());
 
-            // Page and page size are always authoritative.
-            nextQuery.set(KEYS.page, String(initialData.query.page));
-            nextQuery.set(KEYS.per_page, String(initialData.query.per_page));
+                // Page and page size are always authoritative.
+                nextQuery.set(KEYS.page, String(initialData.query.page));
+                nextQuery.set(KEYS.per_page, String(initialData.query.per_page));
 
-            // Sorting is always authoritative.
-            const sortString = initialData.query.sort
-                .map((s) => (s.direction === 'desc' ? `-${s.column}` : s.column))
-                .join(',');
-            if (sortString) {
-                nextQuery.set(KEYS.sort, sortString);
-            } else {
-                nextQuery.delete(KEYS.sort);
-            }
-
-            if (shouldSyncSearch) {
-                if (incomingSearch) {
-                    nextQuery.set(KEYS.search, incomingSearch);
+                // Sorting is always authoritative.
+                const sortString = initialData.query.sort
+                    .map((s) => (s.direction === 'desc' ? `-${s.column}` : s.column))
+                    .join(',');
+                if (sortString) {
+                    nextQuery.set(KEYS.sort, sortString);
                 } else {
-                    nextQuery.delete(KEYS.search);
+                    nextQuery.delete(KEYS.sort);
                 }
-            }
 
-            if (shouldSyncSearches) {
-                Array.from(nextQuery.keys())
-                    .filter((key) => key.startsWith(`${KEYS.searches}[`))
-                    .forEach((key) => nextQuery.delete(key));
-                Object.entries(incomingSearches).forEach(([column, value]) => {
-                    nextQuery.set(`${KEYS.searches}[${column}]`, value);
-                });
-            }
-
-            if (shouldSyncFilters) {
-                Array.from(nextQuery.keys())
-                    .filter((key) => key.startsWith(`${KEYS.filters}[`))
-                    .forEach((key) => nextQuery.delete(key));
-                initialData.query.filters.forEach((f) => {
-                    const key = `${KEYS.filters}[${f.column}]`;
-                    if (Array.isArray(f.value)) {
-                        f.value.forEach((v) => nextQuery.append(`${key}[]`, String(v)));
-                    } else if (f.value !== '' && f.value !== null && f.value !== undefined) {
-                        nextQuery.set(key, String(f.value as string));
+                if (shouldSyncSearch) {
+                    if (incomingSearch) {
+                        nextQuery.set(KEYS.search, incomingSearch);
+                    } else {
+                        nextQuery.delete(KEYS.search);
                     }
-                });
-            }
+                }
 
-            endpointQueryRef.current = nextQuery;
-            acknowledgedQueryRef.current = new URLSearchParams(nextQuery.toString());
+                if (shouldSyncSearches) {
+                    Array.from(nextQuery.keys())
+                        .filter((key) => key.startsWith(`${KEYS.searches}[`))
+                        .forEach((key) => nextQuery.delete(key));
+                    Object.entries(incomingSearches).forEach(([column, value]) => {
+                        nextQuery.set(`${KEYS.searches}[${column}]`, value);
+                    });
+                }
+
+                if (shouldSyncFilters) {
+                    Array.from(nextQuery.keys())
+                        .filter((key) => key.startsWith(`${KEYS.filters}[`))
+                        .forEach((key) => nextQuery.delete(key));
+                    initialData.query.filters.forEach((f) => {
+                        const key = `${KEYS.filters}[${f.column}]`;
+                        if (Array.isArray(f.value)) {
+                            f.value.forEach((v) => nextQuery.append(`${key}[]`, String(v)));
+                        } else if (f.value !== '' && f.value !== null && f.value !== undefined) {
+                            nextQuery.set(key, String(f.value as string));
+                        }
+                    });
+                }
+
+                return nextQuery;
+            };
+
+            const retainedQuery = endpointQueryByUrl.get(endpointIdentity);
+            if (retainedQuery) {
+                endpointQueryByUrl.set(endpointIdentity, reconcileQuery(retainedQuery));
+            }
+            const acknowledgedQuery = acknowledgedQueryByUrl.get(endpointIdentity);
+            if (acknowledgedQuery) {
+                acknowledgedQueryByUrl.set(endpointIdentity, reconcileQuery(acknowledgedQuery));
+            }
         }
     }, [initialData.query, KEYS, url]);
 
@@ -990,23 +1035,22 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
 
     useEffect(() => {
         if (url) {
-            const endpointIdentity =
-                new URL(url, window.location.href).pathname +
-                (new URL(url, window.location.href).search ? '?' + new URL(url, window.location.href).search : '');
+            const endpointIdentity = resolveEndpointIdentity(url);
             mountCountByUrl.set(endpointIdentity, (mountCountByUrl.get(endpointIdentity) ?? 0) + 1);
         }
         return () => {
             Object.values(debounceTimersRef.current).forEach((timer) => clearTimeout(timer));
             debounceTimersRef.current = {};
             if (url) {
-                const endpointIdentity =
-                    new URL(url, window.location.href).pathname +
-                    (new URL(url, window.location.href).search ? '?' + new URL(url, window.location.href).search : '');
+                const endpointIdentity = resolveEndpointIdentity(url);
                 const remaining = (mountCountByUrl.get(endpointIdentity) ?? 1) - 1;
                 mountCountByUrl.set(endpointIdentity, remaining);
                 if (remaining <= 0) {
                     mountCountByUrl.delete(endpointIdentity);
                     pendingEndpointParamsByUrl.delete(endpointIdentity);
+                    endpointQueryByUrl.delete(endpointIdentity);
+                    acknowledgedQueryByUrl.delete(endpointIdentity);
+                    endpointBrowserKeysByUrl.delete(endpointIdentity);
                 }
             }
         };
