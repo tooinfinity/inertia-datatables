@@ -261,6 +261,7 @@ describe('useDataTable', () => {
     beforeEach(() => {
         vi.clearAllMocks();
         vi.useFakeTimers();
+        global.location.pathname = '/';
         global.location.search = '';
     });
 
@@ -297,6 +298,102 @@ describe('useDataTable', () => {
         expect(capturedResult!.state.filters).toEqual({ status: 'active' });
         expect(capturedResult!.table.state.sorting).toEqual([{ id: 'name', desc: true }]);
         expect(capturedResult!.table.state.pagination.pageSize).toBe(10);
+    });
+
+    it('namespaces every query category and preserves another table on the shared endpoint', () => {
+        const first = createMockData({
+            query: {
+                page: 2,
+                per_page: 10,
+                search: 'alice',
+                sort: [{ column: 'name', direction: 'desc' }],
+                searches: [{ column: 'email', value: 'example.com' }],
+                filters: [{ column: 'status', value: ['active', 'pending'] }],
+            },
+        });
+        const second = createMockData();
+        global.location.search = '?orders%5Bpage%5D=3&orders%5Bsearch%5D=invoice&custom=preserve';
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let ordersResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            usersResult = useDataTable({ data: first, queryKey: 'users', dataPropName: 'users' });
+            ordersResult = useDataTable({ data: second, queryKey: 'orders', dataPropName: 'orders' });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        expect(usersResult!.state).toMatchObject({
+            page: 2,
+            perPage: 10,
+            search: 'alice',
+            sort: [{ column: 'name', direction: 'desc' }],
+            searches: { email: 'example.com' },
+            filters: { status: ['active', 'pending'] },
+        });
+        expect(ordersResult!.state).toMatchObject({ page: 1, perPage: 25, search: '' });
+
+        act(() => usersResult!.handleSortChange([{ id: 'email', desc: true }]));
+        expect(router.visit).toHaveBeenLastCalledWith(
+            expect.stringContaining('users%5Bsort%5D=-email'),
+            expect.objectContaining({ only: ['users'] })
+        );
+
+        act(() => usersResult!.handlePageChange(4));
+        expect(router.visit).toHaveBeenLastCalledWith(
+            expect.stringContaining('users%5Bpage%5D=4'),
+            expect.objectContaining({ only: ['users'] })
+        );
+    });
+
+    it('rejects a query namespace that collides with a configured query name', () => {
+        const initialData = createMockData();
+        const TestWrapper = () => useDataTable({ data: initialData, queryKey: 'search' });
+
+        expect(() => render(<TestWrapper />)).toThrow(
+            'queryKey "search" cannot match a configured query parameter name'
+        );
+    });
+
+    it('uses custom configured query names inside the namespace', () => {
+        global.location.search = '?orders%5Bpage%5D=3&orders%5Bsearch%5D=invoice&custom=preserve';
+        const initialData = createMockData({
+            config: {
+                debounce: 300,
+                per_page_options: [10, 25, 50],
+                query_keys: {
+                    page: 'p',
+                    per_page: 'pp',
+                    search: 'q',
+                    searches: 'se',
+                    sort: 's',
+                    filters: 'fi',
+                },
+            },
+        });
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            capturedResult = useDataTable({ data: initialData, queryKey: 'users' });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handleColumnSearchChange('name', 'ada'));
+        act(() => vi.advanceTimersByTime(300));
+        expect(router.visit).toHaveBeenLastCalledWith(
+            expect.stringContaining('users%5Bse%5D%5Bname%5D=ada'),
+            expect.any(Object)
+        );
+        expect(router.visit.mock.calls.at(-1)![0]).toContain('users%5Bp%5D=1');
+
+        act(() => capturedResult!.handleFilterChange('status', ['active', 'pending']));
+        act(() => vi.advanceTimersByTime(300));
+        const filterVisit = router.visit.mock.calls.at(-1)![0];
+        expect(filterVisit).toContain('users%5Bfi%5D%5Bstatus%5D%5B%5D=active');
+        expect(filterVisit).toContain('users%5Bfi%5D%5Bstatus%5D%5B%5D=pending');
+        expect(filterVisit).toContain('users%5Bp%5D=1');
+        expect(filterVisit).toContain('orders%5Bpage%5D=3');
+        expect(filterVisit).toContain('custom=preserve');
     });
 
     it('handles page change and triggers Inertia visit with correct URL', () => {
@@ -339,6 +436,87 @@ describe('useDataTable', () => {
             expect.stringContaining('page=2'),
             expect.objectContaining({ only: ['data'] })
         );
+    });
+
+    it('preserves a submitted search when pagination occurs before the browser URL updates', () => {
+        global.location.pathname = '/users';
+        global.location.search = '?search=old&custom=preserve';
+        const initialData = createMockData({
+            query: { ...createMockData().query, search: 'old' },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            capturedResult = useDataTable({ data: initialData, url: '/users' });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handleSearchChange('new'));
+        act(() => vi.advanceTimersByTime(300));
+        act(() => capturedResult!.handlePageChange(2));
+
+        const pageVisit = router.visit.mock.calls.at(-1)![0];
+        expect(pageVisit).toContain('search=new');
+        expect(pageVisit).not.toContain('search=old');
+        expect(pageVisit).toContain('page=2');
+        expect(pageVisit).toContain('custom=preserve');
+    });
+
+    it('preserves repeated configured endpoint parameters on the current path', () => {
+        global.location.pathname = '/users';
+        global.location.search = '';
+        const initialData = createMockData();
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            capturedResult = useDataTable({
+                data: initialData,
+                url: '/users?tags%5B%5D=a&tags%5B%5D=b',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handlePageChange(2));
+
+        const pageVisit = router.visit.mock.calls.at(-1)![0];
+        expect(pageVisit.match(/tags%5B%5D=/g)).toHaveLength(2);
+        expect(pageVisit).toContain('tags%5B%5D=a');
+        expect(pageVisit).toContain('tags%5B%5D=b');
+    });
+
+    it('preserves configured endpoint parameters on the current path without restoring cleared filters', () => {
+        global.location.pathname = '/users';
+        global.location.search = '?custom=preserve&view=active';
+        const initialData = createMockData();
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            capturedResult = useDataTable({
+                data: initialData,
+                url: '/users?filters%5Bstatus%5D=active&view=compact',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handlePageChange(2));
+        let pageVisit = router.visit.mock.calls.at(-1)![0];
+        expect(pageVisit).toContain('filters%5Bstatus%5D=active');
+        expect(pageVisit).toContain('view=compact');
+        expect(pageVisit).not.toContain('view=active');
+        expect(pageVisit).toContain('custom=preserve');
+
+        act(() => capturedResult!.handleFilterChange('status', ''));
+        act(() => vi.advanceTimersByTime(300));
+        act(() => capturedResult!.handlePageChange(3));
+
+        pageVisit = router.visit.mock.calls.at(-1)![0];
+        expect(pageVisit).not.toContain('filters%5Bstatus%5D=active');
+        expect(pageVisit).toContain('view=compact');
+        expect(pageVisit).toContain('custom=preserve');
+        expect(pageVisit).toContain('page=3');
     });
 
     it('visits the configured absolute endpoint URL', () => {

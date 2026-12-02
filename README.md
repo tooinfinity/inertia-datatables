@@ -569,6 +569,62 @@ The DataTable accepts these query parameters:
 | `filters` | Column filters (e.g., `filters[status]=active`) |
 | `searches` | Column-specific search (e.g., `searches[name]=john`) |
 
+### Multiple DataTables on One Page
+
+Give each independently stateful table the same stable `queryKey` in the PHP
+builder and React component. The key scopes the existing query parameters; it
+does not change an endpoint or introduce separate client-side state.
+
+```php
+$users = DataTable::query(User::query())
+    ->columns($userColumns)
+    ->queryKey('users')
+    ->handle();
+
+$orders = DataTable::query(Order::query())
+    ->columns($orderColumns)
+    ->queryKey('orders')
+    ->handle();
+
+return Inertia::render('dashboard', [
+    'users' => $users,
+    'orders' => $orders,
+]);
+```
+
+```tsx
+export default function Dashboard({
+    users,
+    orders,
+}: {
+    users: DataTableResponse<User>;
+    orders: DataTableResponse<Order>;
+}) {
+    return (
+        <>
+            <DataTable data={users} dataPropName="users" queryKey="users" />
+            <DataTable data={orders} dataPropName="orders" queryKey="orders" />
+        </>
+    );
+}
+```
+
+The URL uses bracket notation around the effective query names. For default
+configuration it may look like
+`?users[page]=2&users[search]=alice&orders[page]=3`; column searches and filters
+are nested too, for example `users[searches][email]=example.com` and
+`users[filters][status][]=active`. When `query.page` or another query name is
+customized in `config/inertia-datatables.php`, that configured name is nested
+under the namespace (for example `users[p]=2`); names are not hardcoded.
+
+Keys must be unique for independently stateful tables on the same page. A
+table without `queryKey` continues to use the existing flat parameters, so
+existing single-table URLs remain unchanged. Keyed and unkeyed tables can
+coexist. A key namespaces query state, not an endpoint: set the same key on the matching
+backend builder and frontend component, and use a distinct key for each
+independent table even when tables target different endpoints. Explicit `url`
+values and `dataPropName` partial reloads continue to work as before.
+
 ## Frontend Usage
 
 ```tsx
@@ -655,6 +711,7 @@ The `useDataTable` hook accepts the following options:
 interface DataTableOptions<TData extends RowData = Record<string, unknown>> {
     data: DataTableResponse<TData>;
     dataPropName?: string;  // Inertia prop name for partial reloads (default: 'data')
+    queryKey?: string;      // Stable, unique URL query namespace
     columns?: DataTableColumnDef<TData>[];       // column definition overrides
     cells?: DataTableCellRenderers<TData>;       // cell renderers keyed by column name
     actions?: DataTableRowActions<TData>;        // trailing row actions cell
@@ -695,6 +752,10 @@ overridden by DataTable state, and Inertia partial reload options
 (`only`, `preserveState`, `preserveScroll`, callbacks) continue to work.
 
 The `dataPropName` option specifies which Inertia page prop contains the DataTable result. This enables correct partial reloads when the table data changes.
+
+The `queryKey` option has the same meaning as the `DataTable` prop and must
+match the backend builder. Leave it unset to retain the legacy flat query
+parameters.
 
 The hook returns the table instance, the current state, the handlers, and the loading and error state:
 

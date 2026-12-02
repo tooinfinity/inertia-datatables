@@ -132,6 +132,57 @@ it('handles custom QueryConfig parameter names', function (): void {
     expect($dataTableRequest->filters->get('status')?->value)->toBe('active');
 });
 
+it('reads the selected query namespace without consuming another table namespace', function (): void {
+    $request = Request::create('/test?users[page]=2&users[per_page]=10&users[search]=alice&users[sort]=-name&users[searches][email]=example.com&users[filters][status][]=active&users[filters][status][]=pending&orders[page]=3&orders[search]=invoice&page=99&search=legacy&sort=email&filters[other]=value');
+
+    $users = DataTableRequest::fromRequest($request, queryKey: 'users');
+    $orders = DataTableRequest::fromRequest($request, queryKey: 'orders');
+
+    expect($users->page)->toBe(2)
+        ->and($users->perPage)->toBe(10)
+        ->and($users->search)->toBe('alice')
+        ->and($users->sorts->first()?->column)->toBe('name')
+        ->and($users->searches->get('email')?->value)->toBe('example.com')
+        ->and($users->filters->get('status')?->value)->toBe(['active', 'pending'])
+        ->and($orders->page)->toBe(3)
+        ->and($orders->search)->toBe('invoice')
+        ->and($orders->perPage)->toBe(25)
+        ->and($orders->searches->isEmpty())->toBeTrue()
+        ->and($orders->filters->isEmpty())->toBeTrue();
+});
+
+it('uses custom query parameter names inside a namespace', function (): void {
+    $request = Request::create('/test?users[p]=3&users[pp]=15&users[q]=test&users[s]=-name&users[se][name]=john&users[fi][status]=active');
+    $queryConfig = new QueryConfig(
+        page: 'p',
+        perPage: 'pp',
+        search: 'q',
+        searches: 'se',
+        sort: 's',
+        filters: 'fi',
+    );
+
+    $dataTableRequest = DataTableRequest::fromRequest($request, $queryConfig, 'users');
+
+    expect($dataTableRequest->page)->toBe(3)
+        ->and($dataTableRequest->perPage)->toBe(15)
+        ->and($dataTableRequest->search)->toBe('test')
+        ->and($dataTableRequest->sorts->first()?->column)->toBe('name')
+        ->and($dataTableRequest->searches->get('name')?->value)->toBe('john')
+        ->and($dataTableRequest->filters->get('status')?->value)->toBe('active');
+});
+
+it('validates query namespace names and rejects configured parameter collisions', function (): void {
+    expect(fn () => QueryConfig::validateQueryKey('users[other]'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => QueryConfig::validateQueryKey(''))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => QueryConfig::validateQueryKey('search'))
+        ->toThrow(InvalidArgumentException::class)
+        ->and(fn () => QueryConfig::validateQueryKey('p', new QueryConfig(page: 'p')))
+        ->toThrow(InvalidArgumentException::class);
+});
+
 it('serializes DataTableRequest to array correctly', function (): void {
     $request = Request::create('/test?page=2&per_page=10&search=john&sort=-name&searches[name]=john&filters[status]=active');
     $dataTableRequest = DataTableRequest::fromRequest($request);

@@ -63,6 +63,52 @@ const DEFAULT_QUERY_KEYS: QueryKeys = {
  * endpoint query, preserving any parameters already configured on the endpoint
  * URL itself. Empty values are skipped so they do not pollute the URL.
  */
+function isDataTableQueryKey(key: string, keys: QueryKeys, queryKey?: string): boolean {
+    if (queryKey !== undefined) {
+        return key.startsWith(`${queryKey}[`);
+    }
+
+    return (
+        key === keys.page ||
+        key === keys.per_page ||
+        key === keys.search ||
+        key === keys.sort ||
+        key.startsWith(`${keys.searches}[`) ||
+        key.startsWith(`${keys.filters}[`)
+    );
+}
+
+function mergeEndpointQuery(
+    current: URLSearchParams,
+    retained: URLSearchParams,
+    configured: URLSearchParams,
+    keys: QueryKeys,
+    queryKey?: string
+): URLSearchParams {
+    const merged = new URLSearchParams(current);
+
+    new Set(configured.keys()).forEach((key) => {
+        if (isDataTableQueryKey(key, keys, queryKey)) {
+            return;
+        }
+
+        merged.delete(key);
+        configured.getAll(key).forEach((value) => merged.append(key, value));
+    });
+
+    Array.from(merged.keys())
+        .filter((key) => isDataTableQueryKey(key, keys, queryKey))
+        .forEach((key) => merged.delete(key));
+
+    retained.forEach((value, key) => {
+        if (isDataTableQueryKey(key, keys, queryKey)) {
+            merged.append(key, value);
+        }
+    });
+
+    return merged;
+}
+
 function seedEndpointQuery(
     params: URLSearchParams,
     query: DataTableQuery,
@@ -121,12 +167,6 @@ function useInertiaPageProps(): Record<string, unknown> | null {
     }
 }
 
-/**
- * Detects whether the bundle runs in a development environment.
- *
- * Vite exposes `import.meta.env.DEV`, every other toolchain is detected
- * through `process.env.NODE_ENV`.
- */
 function isDevelopmentEnvironment(): boolean {
     const viteDev = (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
 
@@ -148,6 +188,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     actions,
     visitOptions,
     url,
+    queryKey,
     rowKey,
     enableRowSelection,
     onRowSelectionChange,
@@ -162,6 +203,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     // time. When `url` is omitted the browser location is the source of truth,
     // so we only track state for explicit endpoints.
     const endpointQueryRef = useRef<URLSearchParams | null>(null);
+    const endpointBaseQueryRef = useRef<URLSearchParams | null>(null);
     const endpointUrlRef = useRef<string | null>(null);
     // Track the last value sent to the server for each debounced field
     const lastSentRef = useRef<{
@@ -200,13 +242,37 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
 
     const debounceMs = initialData.config?.debounce ?? 300;
     const perPageOptions = initialData.config?.per_page_options ?? [10, 25, 50, 100];
-    const KEYS: QueryKeys = useMemo<QueryKeys>(
-        () => ({
+    const KEYS: QueryKeys = useMemo<QueryKeys>(() => {
+        const keys = {
             ...DEFAULT_QUERY_KEYS,
-            ...(initialData.config?.query_keys),
-        }),
-        [initialData.config?.query_keys]
-    );
+            ...initialData.config?.query_keys,
+        };
+
+        if (queryKey === undefined) {
+            return keys;
+        }
+
+        if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(queryKey)) {
+            throw new Error(
+                '[inertia-datatables] queryKey must start with a letter and contain only letters, numbers, underscores, or hyphens.'
+            );
+        }
+
+        if (Object.values(keys).includes(queryKey)) {
+            throw new Error(
+                `[inertia-datatables] queryKey "${queryKey}" cannot match a configured query parameter name.`
+            );
+        }
+
+        return {
+            page: `${queryKey}[${keys.page}]`,
+            per_page: `${queryKey}[${keys.per_page}]`,
+            search: `${queryKey}[${keys.search}]`,
+            searches: `${queryKey}[${keys.searches}]`,
+            sort: `${queryKey}[${keys.sort}]`,
+            filters: `${queryKey}[${keys.filters}]`,
+        };
+    }, [initialData.config?.query_keys, queryKey]);
 
     const initialColumnVisibility = useMemo<Record<string, boolean>>(() => {
         const visibility: Record<string, boolean> = {};
@@ -412,6 +478,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     // seed any DataTable-owned parameters from the initial
                     // server state that are not already configured on the
                     // endpoint URL itself.
+                    endpointBaseQueryRef.current = new URLSearchParams(endpointUrl.search);
                     endpointQueryRef.current = seedEndpointQuery(
                         new URLSearchParams(endpointUrl.search),
                         initialData.query,
@@ -419,7 +486,23 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     );
                     endpointUrlRef.current = url;
                 }
-                currentParams = new URLSearchParams(endpointQueryRef.current!.toString());
+                // When the explicit endpoint is the current page, merge the
+                // latest browser query with this table's retained parameters.
+                // The retained table keys cover pending visits and clears that
+                // have not yet been reflected in the browser URL; browser keys
+                // preserve other tables' state and unrelated parameters.
+                if (endpointUrl.pathname === window.location.pathname) {
+                    currentParams = mergeEndpointQuery(
+                        new URLSearchParams(window.location.search),
+                        endpointQueryRef.current!,
+                        endpointBaseQueryRef.current!,
+                        KEYS,
+                        queryKey
+                    );
+                    endpointQueryRef.current = currentParams;
+                } else {
+                    currentParams = new URLSearchParams(endpointQueryRef.current!.toString());
+                }
             } else {
                 currentParams = new URLSearchParams(window.location.search);
             }
@@ -488,7 +571,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 },
             });
         },
-        [dataPropName, visitOptions, url, KEYS, initialData.query]
+        [dataPropName, visitOptions, url, KEYS, initialData.query, queryKey]
     );
 
     const debouncedVisit = useCallback(

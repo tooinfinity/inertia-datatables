@@ -45,6 +45,28 @@ it('handles pagination via query parameters', function (): void {
     expect($response->json('meta.total'))->toBe(50);
 });
 
+it('handles all namespaced query parameters through the table builder', function (): void {
+    makeTestRoute('/test-users-namespaced', [
+        Column::make('name')->searchable()->sortable(),
+        Column::make('email')->searchable()->sortable(),
+        Column::make('status')->filterable()->sortable(),
+    ], queryKey: 'users');
+
+    createUser(['name' => 'Alice Example', 'email' => 'alice@example.com', 'status' => 'active']);
+    createUser(['name' => 'Alice Other', 'email' => 'alice@other.com', 'status' => 'pending']);
+    createUser(['name' => 'Bob Example', 'email' => 'bob@example.com', 'status' => 'active']);
+
+    $response = $this->get('/test-users-namespaced?users[page]=1&users[per_page]=1&users[search]=Alice&users[sort]=-name&users[searches][email]=example.com&users[filters][status][]=active');
+
+    $response->assertOk();
+    expect($response->json('meta.total'))->toBe(1)
+        ->and($response->json('meta.per_page'))->toBe(1)
+        ->and($response->json('query.search'))->toBe('Alice')
+        ->and($response->json('query.sort.0.direction'))->toBe('desc')
+        ->and($response->json('query.searches.0.value'))->toBe('example.com')
+        ->and($response->json('query.filters.0.value'))->toBe(['active']);
+});
+
 it('handles global search via query parameter', function (): void {
     makeTestRoute('/test-users-search', [
         Column::make('name')->searchable()->sortable(),

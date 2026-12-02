@@ -173,6 +173,8 @@ export interface DataTableOptions<TData extends RowData = Record<string, unknown
      */
     url?: string;
     dataPropName?: string;
+    /** Stable, unique URL query namespace for this table. */
+    queryKey?: string;
     /**
      * Optional column definition overrides.
      *

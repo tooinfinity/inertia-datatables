@@ -22,9 +22,15 @@ final readonly class DataTableRequest implements JsonSerializable
         public bool $perPageProvided = true,
     ) {}
 
-    public static function fromRequest(Request $request, ?QueryConfig $queryConfig = null): self
+    public static function fromRequest(Request $request, ?QueryConfig $queryConfig = null, ?string $queryKey = null): self
     {
         $queryConfig ??= QueryConfig::fromConfig();
+
+        if ($queryKey !== null) {
+            QueryConfig::validateQueryKey($queryKey, $queryConfig);
+            $query = $request->query($queryKey, []);
+            $request = $request->duplicate(is_array($query) ? $query : []);
+        }
 
         /** @var int $defaultPerPage */
         $defaultPerPage = config('inertia-datatables.default_per_page', 25);

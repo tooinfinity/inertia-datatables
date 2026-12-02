@@ -32,6 +32,7 @@ final readonly class DataTable
         private ?int $perPage = null,
         private bool $exposeAll = false,
         private array $responseKeys = [],
+        private ?string $queryKey = null,
     ) {}
 
     /**
@@ -61,6 +62,7 @@ final readonly class DataTable
             perPage: $this->perPage,
             exposeAll: $this->exposeAll,
             responseKeys: $this->responseKeys,
+            queryKey: $this->queryKey,
         );
 
         if ($newTable->defaultSortColumn !== null) {
@@ -88,6 +90,7 @@ final readonly class DataTable
             perPage: $this->perPage,
             exposeAll: $this->exposeAll,
             responseKeys: $this->responseKeys,
+            queryKey: $this->queryKey,
         );
 
         if ($newTable->columns !== []) {
@@ -110,6 +113,7 @@ final readonly class DataTable
             perPage: $perPage,
             exposeAll: $this->exposeAll,
             responseKeys: $this->responseKeys,
+            queryKey: $this->queryKey,
         );
     }
 
@@ -128,6 +132,7 @@ final readonly class DataTable
             perPage: $this->perPage,
             exposeAll: true,
             responseKeys: $this->responseKeys,
+            queryKey: $this->queryKey,
         );
     }
 
@@ -146,6 +151,7 @@ final readonly class DataTable
             perPage: $this->perPage,
             exposeAll: $this->exposeAll,
             responseKeys: [...$this->responseKeys, $column],
+            queryKey: $this->queryKey,
         );
     }
 
@@ -165,6 +171,28 @@ final readonly class DataTable
             perPage: $this->perPage,
             exposeAll: $this->exposeAll,
             responseKeys: [...$this->responseKeys, ...$columns],
+            queryKey: $this->queryKey,
+        );
+    }
+
+    /**
+     * Select the URL query namespace this table should read.
+     *
+     * @return self<TModel>
+     */
+    public function queryKey(string $queryKey): self
+    {
+        QueryConfig::validateQueryKey($queryKey);
+
+        return new self(
+            query: $this->query,
+            columns: $this->columns,
+            defaultSortColumn: $this->defaultSortColumn,
+            defaultSortDirection: $this->defaultSortDirection,
+            perPage: $this->perPage,
+            exposeAll: $this->exposeAll,
+            responseKeys: $this->responseKeys,
+            queryKey: $queryKey,
         );
     }
 
@@ -173,7 +201,9 @@ final readonly class DataTable
      */
     public function handle(?DataTableRequest $request = null): DataTableResult
     {
-        $request ??= app(DataTableRequest::class);
+        $request ??= $this->queryKey === null
+            ? app(DataTableRequest::class)
+            : DataTableRequest::fromRequest(request(), queryKey: $this->queryKey);
 
         /** @var QueryProcessor<TModel> $processor */
         $processor = new QueryProcessor($this->columns, $this->exposeAll, $this->responseKeys);

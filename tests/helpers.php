@@ -21,9 +21,9 @@ function createUser(array $attributes = []): User
     ], $attributes));
 }
 
-function makeTestRoute(string $uri, array $columns, ?string $defaultSortColumn = null, string $defaultSortDirection = 'desc'): void
+function makeTestRoute(string $uri, array $columns, ?string $defaultSortColumn = null, string $defaultSortDirection = 'desc', ?string $queryKey = null): void
 {
-    Route::get($uri, function (Request $request) use ($columns, $defaultSortColumn, $defaultSortDirection) {
+    Route::get($uri, function (Request $request) use ($columns, $defaultSortColumn, $defaultSortDirection, $queryKey) {
         $dataTableRequest = DataTableRequest::fromRequest($request);
 
         $table = DataTable::query(User::query())
@@ -33,7 +33,11 @@ function makeTestRoute(string $uri, array $columns, ?string $defaultSortColumn =
             $table = $table->defaultSort($defaultSortColumn, $defaultSortDirection);
         }
 
-        $result = $table->handle($dataTableRequest);
+        if ($queryKey !== null) {
+            $table = $table->queryKey($queryKey);
+        }
+
+        $result = $table->handle($queryKey === null ? $dataTableRequest : null);
 
         return response()->json($result->toArray());
     })->name('test.'.$uri);
