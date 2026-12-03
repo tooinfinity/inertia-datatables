@@ -20,6 +20,7 @@ final readonly class DataTableRequest implements JsonSerializable
         public SearchCollection $searches,
         public FilterCollection $filters,
         public bool $perPageProvided = true,
+        public ?QueryConfig $queryConfig = null,
     ) {}
 
     public static function fromRequest(Request $request, ?QueryConfig $queryConfig = null, ?string $queryKey = null): self
@@ -78,6 +79,7 @@ final readonly class DataTableRequest implements JsonSerializable
             searches: $searches,
             filters: $filters,
             perPageProvided: $perPageProvided,
+            queryConfig: $queryConfig,
         );
     }
 

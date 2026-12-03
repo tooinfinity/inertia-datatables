@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTable;
 use TooInfinity\InertiaDataTables\DataTableRequest;
+use TooInfinity\InertiaDataTables\QueryConfig;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {
@@ -247,6 +248,21 @@ it('returns correct columns metadata with capabilities', function (): void {
     expect($createdAtColumn['hidden'])->toBeTrue();
 });
 
+it('returns config with debounce and per_page_options', function (): void {
+    createUser(['name' => 'John Doe']);
+
+    $request = DataTableRequest::fromRequest(Request::create('/test'));
+
+    $result = DataTable::query(User::query())
+        ->columns([Column::make('name')])
+        ->handle($request);
+
+    $array = $result->toArray();
+
+    expect($array['config']['debounce'])->toBe(300);
+    expect($array['config']['per_page_options'])->toBe([10, 25, 50, 100]);
+});
+
 it('returns configured max_sorts in response config', function (): void {
     config()->set('inertia-datatables.validation.max_sorts', 3);
 
@@ -257,6 +273,27 @@ it('returns configured max_sorts in response config', function (): void {
         ->handle($request);
 
     expect($result->toArray()['config']['max_sorts'])->toBe(3);
+});
+
+it('returns the max_sorts from the query config used to limit request sorts', function (): void {
+    createUser(['name' => 'John Doe']);
+    $queryConfig = new QueryConfig(maxSorts: 2);
+    $request = DataTableRequest::fromRequest(
+        Request::create('/test?sort=name,email,status'),
+        $queryConfig,
+    );
+
+    $result = DataTable::query(User::query())
+        ->columns([
+            Column::make('name')->sortable(),
+            Column::make('email')->sortable(),
+            Column::make('status')->sortable(),
+        ])
+        ->handle($request);
+
+    expect($request->sorts)->toHaveCount(2)
+        ->and($result->query['sort'])->toHaveCount(2)
+        ->and($result->config['max_sorts'])->toBe(2);
 });
 
 it('handles empty results with null from/to in meta', function (): void {

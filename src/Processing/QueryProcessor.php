@@ -111,11 +111,13 @@ final readonly class QueryProcessor
         $paginator = $query->paginate($perPage, page: $page);
 
         /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator<array-key, TModel> $paginator */
+        $queryConfig = $request->queryConfig ?? QueryConfig::fromConfig();
+
         return new DataTableResult(
             paginator: $paginator,
             columns: array_map(fn (Column $column): array => $column->toArray(), $this->columns),
             query: $this->buildQueryState($request, $page, $perPage, $sorts),
-            config: $this->buildConfig($perPage, $maxPerPage),
+            config: $this->buildConfig($perPage, $maxPerPage, $queryConfig),
             exposeAll: $this->exposeAll,
             responseKeys: $this->responseKeys,
             computedValues: $this->valueComputer->compute($paginator->items(), $query),
@@ -138,11 +140,10 @@ final readonly class QueryProcessor
     /**
      * @return array{debounce: int, max_sorts: int, per_page_options: array<int, int>, query_keys: array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}}
      */
-    private function buildConfig(int $perPage, int $maxPerPage): array
+    private function buildConfig(int $perPage, int $maxPerPage, QueryConfig $queryConfig): array
     {
         /** @var int $debounce */
         $debounce = config('inertia-datatables.search.debounce', 300);
-        $queryConfig = QueryConfig::fromConfig();
 
         return [
             'debounce' => $debounce,
