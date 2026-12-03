@@ -130,6 +130,32 @@ function mergeEndpointQuery(
     return merged;
 }
 
+function unkeyedQueryKey(key: string, queryKey: string): string {
+    return key.slice(queryKey.length + 1, -1);
+}
+
+function isUnkeyedDataTableQueryKey(key: string, keys: QueryKeys, queryKey?: string): boolean {
+    if (queryKey === undefined) {
+        return false;
+    }
+
+    const page = unkeyedQueryKey(keys.page, queryKey);
+    const perPage = unkeyedQueryKey(keys.per_page, queryKey);
+    const search = unkeyedQueryKey(keys.search, queryKey);
+    const searches = unkeyedQueryKey(keys.searches, queryKey);
+    const sort = unkeyedQueryKey(keys.sort, queryKey);
+    const filters = unkeyedQueryKey(keys.filters, queryKey);
+
+    return (
+        key === page ||
+        key === perPage ||
+        key === search ||
+        key === sort ||
+        key.startsWith(`${searches}[`) ||
+        key.startsWith(`${filters}[`)
+    );
+}
+
 function mergeKeyedEndpointQuery(
     current: URLSearchParams,
     configured: URLSearchParams,
@@ -138,8 +164,19 @@ function mergeKeyedEndpointQuery(
 ): URLSearchParams {
     const merged = new URLSearchParams(current);
 
+    Array.from(merged.keys())
+        .filter((key) => isUnkeyedDataTableQueryKey(key, keys, queryKey))
+        .forEach((key) => merged.delete(key));
+
     new Set(configured.keys()).forEach((key) => {
+        if (isUnkeyedDataTableQueryKey(key, keys, queryKey)) {
+            return;
+        }
+
         if (isDataTableQueryKey(key, keys, queryKey)) {
+            if (!merged.has(key)) {
+                configured.getAll(key).forEach((value) => merged.append(key, value));
+            }
             return;
         }
 
@@ -153,8 +190,12 @@ function mergeKeyedEndpointQuery(
 function seedEndpointQuery(
     params: URLSearchParams,
     query: DataTableQuery,
-    keys: QueryKeys
+    keys: QueryKeys,
+    queryKey?: string
 ): URLSearchParams {
+    Array.from(params.keys())
+        .filter((key) => isUnkeyedDataTableQueryKey(key, keys, queryKey))
+        .forEach((key) => params.delete(key));
     const setIfMissing = (key: string, value: string | undefined) => {
         if (value !== '' && value !== null && value !== undefined && !params.has(key)) {
             params.set(key, value);
@@ -525,7 +566,8 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     endpointSeedQueryRef.current = seedEndpointQuery(
                         new URLSearchParams(endpointUrl.search),
                         initialData.query,
-                        KEYS
+                        KEYS,
+                        queryKey
                     );
                     endpointQueryRef.current = new URLSearchParams(endpointSeedQueryRef.current);
                     endpointUrlRef.current = url;

@@ -540,6 +540,40 @@ describe('useDataTable', () => {
         expect(filterVisit).toContain('custom=preserve');
     });
 
+    it('does not clear a later table visit when an earlier shared-endpoint visit is cancelled', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '?users%5Bsearch%5D=old';
+        const usersData = createMockData({
+            query: { ...createMockData().query, search: 'old' },
+        });
+        const ordersData = createMockData();
+
+        let usersResult: ReturnType<typeof useDataTable> | null = null;
+        let ordersResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            usersResult = useDataTable({ data: usersData, url: '/dashboard', queryKey: 'users' });
+            ordersResult = useDataTable({ data: ordersData, url: '/dashboard', queryKey: 'orders' });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => usersResult!.handleSearchChange('pending-user-search'));
+        act(() => vi.advanceTimersByTime(300));
+        const earlierVisit = router.visit.mock.calls.at(-1)!;
+
+        act(() => ordersResult!.handleFilterChange('status', 'paid'));
+        act(() => vi.advanceTimersByTime(300));
+        const laterVisit = router.visit.mock.calls.at(-1)!;
+
+        act(() => earlierVisit[1].onCancel());
+        act(() => ordersResult!.handlePageChange(2));
+
+        const nextVisit = router.visit.mock.calls.at(-1)![0];
+        expect(laterVisit[0]).toContain('orders%5Bfilters%5D%5Bstatus%5D=paid');
+        expect(nextVisit).toContain('orders%5Bfilters%5D%5Bstatus%5D=paid');
+        expect(nextVisit).toContain('orders%5Bpage%5D=2');
+    });
+
     it('does not replay query updates from the latest failed shared-endpoint visit', () => {
         global.location.pathname = '/dashboard';
         global.location.search = '?users%5Bsearch%5D=old';
@@ -589,6 +623,75 @@ describe('useDataTable', () => {
             '/?page=2',
             expect.objectContaining({ only: ['data'] })
         );
+    });
+
+    it('seeds a keyed explicit endpoint on another path without leaking flat DataTable parameters', () => {
+        const initialData = createMockData({
+            query: {
+                ...createMockData().query,
+                page: 3,
+                per_page: 10,
+                search: 'server-search',
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            capturedResult = useDataTable({
+                data: initialData,
+                url: '/reports?page=9&per_page=50&search=legacy&custom=preserve',
+                queryKey: 'users',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handlePageChange(4));
+
+        const params = new URLSearchParams(router.visit.mock.calls.at(-1)![0].split('?')[1]);
+        expect(params.get('users[page]')).toBe('4');
+        expect(params.get('users[per_page]')).toBe('10');
+        expect(params.get('users[search]')).toBe('server-search');
+        expect(params.get('custom')).toBe('preserve');
+        expect(params.has('page')).toBe(false);
+        expect(params.has('per_page')).toBe(false);
+        expect(params.has('search')).toBe(false);
+    });
+
+    it('preserves configured keyed endpoint values without leaking flat DataTable parameters', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '?orders%5Bpage%5D=2&search=legacy-browser';
+        const initialData = createMockData({
+            query: {
+                ...createMockData().query,
+                page: 3,
+                per_page: 10,
+                search: 'server-search',
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            capturedResult = useDataTable({
+                data: initialData,
+                url: '/dashboard?users%5Bpage%5D=8&users%5Bper_page%5D=50&users%5Bsearch%5D=configured&search=legacy-endpoint&custom=preserve',
+                queryKey: 'users',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handlePageChange(4));
+
+        const params = new URLSearchParams(router.visit.mock.calls.at(-1)![0].split('?')[1]);
+        expect(params.get('users[page]')).toBe('4');
+        expect(params.get('users[per_page]')).toBe('50');
+        expect(params.get('users[search]')).toBe('configured');
+        expect(params.get('orders[page]')).toBe('2');
+        expect(params.get('custom')).toBe('preserve');
+        expect(params.has('page')).toBe(false);
+        expect(params.has('per_page')).toBe(false);
+        expect(params.has('search')).toBe(false);
     });
 
     it('visits the configured relative endpoint URL instead of the current page', () => {
