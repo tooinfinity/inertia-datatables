@@ -80,8 +80,8 @@ function isDataTableQueryKey(key: string, keys: QueryKeys, queryKey?: string): b
 
 interface PendingEndpointQuery {
     revision: number;
-    tables: Map<string, URLSearchParams>;
-    unkeyed: { query: URLSearchParams; keys: QueryKeys } | null;
+    tables: Map<string, { query: URLSearchParams; dataPropName: string }>;
+    unkeyed: { query: URLSearchParams; keys: QueryKeys; dataPropName: string } | null;
 }
 
 const pendingEndpointQueries = new Map<string, PendingEndpointQuery>();
@@ -101,7 +101,7 @@ function mergePendingEndpointQueries(current: URLSearchParams, endpoint: string)
         pending.unkeyed.query.forEach((value, key) => merged.append(key, value));
     }
 
-    pending?.tables.forEach((query, queryKey) => {
+    pending?.tables.forEach(({ query }, queryKey) => {
         const prefix = `${queryKey}[`;
         Array.from(merged.keys())
             .filter((key) => key.startsWith(prefix))
@@ -110,6 +110,18 @@ function mergePendingEndpointQueries(current: URLSearchParams, endpoint: string)
     });
 
     return merged;
+}
+
+function getPendingEndpointDataProps(endpoint: string): string[] {
+    const pending = pendingEndpointQueries.get(endpoint);
+    if (!pending) {
+        return [];
+    }
+
+    return [
+        ...(pending.unkeyed ? [pending.unkeyed.dataPropName] : []),
+        ...Array.from(pending.tables.values(), ({ dataPropName }) => dataPropName),
+    ];
 }
 
 function mergeEndpointQuery(
@@ -666,7 +678,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 endpointQueryRef.current = currentParams;
             }
 
-            if (queryKey !== undefined && endpointUrl.pathname === window.location.pathname) {
+            if (endpointUrl.pathname === window.location.pathname) {
                 pendingEndpoint = `${endpointUrl.origin}${endpointUrl.pathname}`;
                 if (pendingEndpointRef.current && pendingEndpointRef.current !== pendingEndpoint) {
                     pendingEndpointQueries
@@ -677,7 +689,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 pendingRevision = ++pendingEndpointQueryRevision;
                 const pending = pendingEndpointQueries.get(pendingEndpoint) ?? {
                     revision: pendingRevision,
-                    tables: new Map<string, URLSearchParams>(),
+                    tables: new Map<string, { query: URLSearchParams; dataPropName: string }>(),
                     unkeyed: null,
                 };
                 pending.revision = pendingRevision;
@@ -692,6 +704,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     pending.unkeyed = {
                         query: ownQuery,
                         keys: KEYS,
+                        dataPropName,
                     };
                 } else {
                     const ownQuery = new URLSearchParams();
@@ -700,7 +713,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                             ownQuery.append(key, value);
                         }
                     });
-                    pending.tables.set(queryKey, ownQuery);
+                    pending.tables.set(queryKey, { query: ownQuery, dataPropName });
                 }
 
                 pendingEndpointQueries.set(pendingEndpoint, pending);
@@ -733,7 +746,9 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 preserveScroll: true,
                 preserveState: true,
                 ...restVisitOptions,
-                only: only ?? [dataPropName],
+                only: only ?? Array.from(new Set([dataPropName, ...getPendingEndpointDataProps(
+                    `${endpointUrl.origin}${endpointUrl.pathname}`
+                )])) ,
                 replace: overrides.forceReplace ? true : replace ?? overrides.replace ?? false,
                 onStart: () => {
                     setIsLoading(true);
@@ -1125,8 +1140,14 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             }
 
             const pending = pendingEndpointQueries.get(endpoint);
-            pending?.tables.delete(queryKey);
-            if (pending?.tables.size === 0) {
+            if (queryKey === undefined) {
+                if (pending) {
+                    pending.unkeyed = null;
+                }
+            } else {
+                pending?.tables.delete(queryKey);
+            }
+            if (pending && pending.tables.size === 0 && pending.unkeyed === null) {
                 pendingEndpointQueries.delete(endpoint);
             }
         };
