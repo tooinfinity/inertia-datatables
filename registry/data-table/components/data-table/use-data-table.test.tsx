@@ -843,8 +843,17 @@ describe('useDataTable', () => {
         let unkeyedResult: ReturnType<typeof useDataTable> | null = null;
         let keyedResult: ReturnType<typeof useDataTable> | null = null;
         const TestWrapper = () => {
-            unkeyedResult = useDataTable({ data: unkeyedData, url: '/dashboard' });
-            keyedResult = useDataTable({ data: keyedData, url: '/dashboard', queryKey: 'users' });
+            unkeyedResult = useDataTable({
+                data: unkeyedData,
+                dataPropName: 'searchResults',
+                url: '/dashboard',
+            });
+            keyedResult = useDataTable({
+                data: keyedData,
+                dataPropName: 'userResults',
+                url: '/dashboard',
+                queryKey: 'users',
+            });
             return null;
         };
         render(<TestWrapper />);
@@ -862,6 +871,9 @@ describe('useDataTable', () => {
         expect(paginationVisit).not.toContain('search=old');
         expect(paginationVisit).toContain('users%5Bpage%5D=2');
         expect(paginationVisit).toContain('custom=preserve');
+        expect(router.visit.mock.calls.at(-1)![1]).toEqual(
+            expect.objectContaining({ only: ['userResults', 'searchResults'] })
+        );
     });
 
     it('preserves a submitted search when pagination occurs before the browser URL updates', () => {
