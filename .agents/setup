@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# Prepares a fresh Amp orb with the PHP and Node toolchains and dependencies.
+# Runs non-interactively and is safe to rerun on a warm (snapshot-restored) filesystem.
+set -euo pipefail
+
+cd "$(dirname "${BASH_SOURCE[0]}")/.."
+
+step() {
+  local label="$1"
+  shift
+  local start=$SECONDS
+  echo "==> ${label}"
+  "$@"
+  echo "<== ${label} ($((SECONDS - start))s)"
+}
+
+# PHP 8.4 matches the canonical CI environment (Pint, PHPStan, Rector, type coverage).
+# Extensions mirror .github/actions/setup-php.
+apt_packages=(
+  php8.4-cli php8.4-xml php8.4-curl php8.4-mbstring php8.4-zip
+  php8.4-sqlite3 php8.4-bcmath php8.4-intl
+  composer unzip
+)
+
+install_system_packages() {
+  local missing=()
+  local pkg
+  for pkg in "${apt_packages[@]}"; do
+    dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'install ok installed' || missing+=("$pkg")
+  done
+  if ((${#missing[@]} == 0)); then
+    echo "system packages already installed"
+    return
+  fi
+  sudo apt-get update -qq
+  sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -qq --no-install-recommends "${missing[@]}"
+}
+
+# composer.lock is gitignored, so the first run resolves it; later runs reuse the
+# restored lock and vendor/ unless composer.json changed.
+install_composer_dependencies() {
+  export COMPOSER_NO_INTERACTION=1
+  if [[ -f composer.lock ]] && composer validate --check-lock --no-check-all --no-check-publish --no-check-version -q >/dev/null 2>&1; then
+    composer install --prefer-dist --no-progress
+  else
+    composer update --prefer-dist --no-progress
+  fi
+}
+
+install_node_dependencies() {
+  # CI installs with npm ci, which always deletes node_modules. Skip it when the
+  # restored node_modules was installed from the same lockfile and Node version.
+  local marker=node_modules/.orb-setup-fingerprint
+  local fingerprint
+  fingerprint="$(node --version) $(sha256sum package-lock.json | cut -d' ' -f1)"
+  if [[ -f "$marker" && "$(cat "$marker")" == "$fingerprint" ]]; then
+    echo "node_modules matches package-lock.json"
+    return
+  fi
+  npm ci --no-audit --no-fund
+  echo "$fingerprint" >"$marker"
+}
+
+step "System packages" install_system_packages
+step "Composer dependencies" install_composer_dependencies
+step "npm dependencies" install_node_dependencies
