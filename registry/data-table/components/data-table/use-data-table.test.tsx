@@ -625,6 +625,120 @@ describe('useDataTable', () => {
         );
     });
 
+    it('preserves live flat query parameters when visiting a keyed table on the shared page', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '?page=4&search=alice&users%5Bpage%5D=1';
+        const initialData = createMockData();
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            capturedResult = useDataTable({ data: initialData, url: '/dashboard', queryKey: 'users' });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handlePageChange(2));
+
+        const params = new URLSearchParams(router.visit.mock.calls.at(-1)![0].split('?')[1]);
+        expect(params.get('page')).toBe('4');
+        expect(params.get('search')).toBe('alice');
+        expect(params.get('users[page]')).toBe('2');
+    });
+
+    it('does not restore a configured filter cleared before a later pagination visit', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '?users%5Bfilters%5D%5Bstatus%5D=active';
+        const initialData = createMockData({
+            query: {
+                ...createMockData().query,
+                filters: [{ column: 'status', value: 'active' }],
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            capturedResult = useDataTable({
+                data: initialData,
+                url: '/dashboard?users%5Bfilters%5D%5Bstatus%5D=active',
+                queryKey: 'users',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handleClearColumnFilter('status'));
+        act(() => vi.advanceTimersByTime(300));
+        const [clearUrl, clearOptions] = router.visit.mock.calls.at(-1)!;
+        expect(new URL(clearUrl, 'http://localhost').searchParams.has('users[filters][status]')).toBe(false);
+        act(() => clearOptions.onSuccess?.());
+        global.location.search = new URL(clearUrl, 'http://localhost').search;
+
+        act(() => capturedResult!.handlePageChange(2));
+
+        const params = new URLSearchParams(router.visit.mock.calls.at(-1)![0].split('?')[1]);
+        expect(params.get('users[page]')).toBe('2');
+        expect(params.has('users[filters][status]')).toBe(false);
+    });
+
+    it('does not restore a configured multi-value filter cleared to an empty array', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search =
+            '?users%5Bfilters%5D%5Bstatus%5D%5B%5D=active&users%5Bfilters%5D%5Bstatus%5D%5B%5D=pending';
+        const initialData = createMockData({
+            query: {
+                ...createMockData().query,
+                filters: [{ column: 'status', value: ['active', 'pending'] }],
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            capturedResult = useDataTable({
+                data: initialData,
+                url: '/dashboard?users%5Bfilters%5D%5Bstatus%5D%5B%5D=active&users%5Bfilters%5D%5Bstatus%5D%5B%5D=pending',
+                queryKey: 'users',
+            });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handleFilterChange('status', []));
+        act(() => vi.advanceTimersByTime(300));
+        const [clearUrl, clearOptions] = router.visit.mock.calls.at(-1)!;
+        expect(new URL(clearUrl, 'http://localhost').searchParams.has('users[filters][status][]')).toBe(false);
+        act(() => clearOptions.onSuccess?.());
+        global.location.search = new URL(clearUrl, 'http://localhost').search;
+
+        act(() => capturedResult!.handlePageChange(2));
+
+        const params = new URLSearchParams(router.visit.mock.calls.at(-1)![0].split('?')[1]);
+        expect(params.get('users[page]')).toBe('2');
+        expect(params.has('users[filters][status][]')).toBe(false);
+    });
+
+    it('preserves every value when seeding an absent keyed multi-value filter', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '';
+        const initialData = createMockData({
+            query: {
+                ...createMockData().query,
+                filters: [{ column: 'status', value: ['active', 'pending'] }],
+            },
+        });
+
+        let capturedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            capturedResult = useDataTable({ data: initialData, url: '/dashboard', queryKey: 'users' });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        act(() => capturedResult!.handlePageChange(2));
+
+        const params = new URLSearchParams(router.visit.mock.calls.at(-1)![0].split('?')[1]);
+        expect(params.getAll('users[filters][status][]')).toEqual(['active', 'pending']);
+    });
+
     it('seeds a keyed explicit endpoint on another path without leaking flat DataTable parameters', () => {
         const initialData = createMockData({
             query: {
@@ -689,9 +803,9 @@ describe('useDataTable', () => {
         expect(params.get('users[search]')).toBe('configured');
         expect(params.get('orders[page]')).toBe('2');
         expect(params.get('custom')).toBe('preserve');
+        expect(params.get('search')).toBe('legacy-browser');
         expect(params.has('page')).toBe(false);
         expect(params.has('per_page')).toBe(false);
-        expect(params.has('search')).toBe(false);
     });
 
     it('visits the configured relative endpoint URL instead of the current page', () => {

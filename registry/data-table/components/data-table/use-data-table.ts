@@ -164,10 +164,6 @@ function mergeKeyedEndpointQuery(
 ): URLSearchParams {
     const merged = new URLSearchParams(current);
 
-    Array.from(merged.keys())
-        .filter((key) => isUnkeyedDataTableQueryKey(key, keys, queryKey))
-        .forEach((key) => merged.delete(key));
-
     new Set(configured.keys()).forEach((key) => {
         if (isUnkeyedDataTableQueryKey(key, keys, queryKey)) {
             return;
@@ -590,8 +586,9 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     // URL does not yet contain it. Live URL values remain authoritative.
                     const endpointSeedQuery = endpointSeedQueryRef.current;
                     endpointSeedQueryRef.current = null;
+                    const existingKeys = new Set(currentParams.keys());
                     endpointSeedQuery?.forEach((value, key) => {
-                        if (isDataTableQueryKey(key, KEYS, queryKey) && !currentParams.has(key)) {
+                        if (isDataTableQueryKey(key, KEYS, queryKey) && !existingKeys.has(key)) {
                             currentParams.append(key, value);
                         }
                     });
@@ -620,6 +617,21 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 );
             }
             Object.entries(params).forEach(([key, value]) => {
+                if (
+                    url &&
+                    queryKey !== undefined &&
+                    value === '' ||
+                    value === null ||
+                    value === undefined ||
+                    (Array.isArray(value) && value.length === 0)
+                ) {
+                    // An explicit clear must also remove the value from the
+                    // configured endpoint baseline so a later visit cannot
+                    // seed it back after the browser URL has been updated.
+                    endpointBaseQueryRef.current?.delete(key);
+                    endpointBaseQueryRef.current?.delete(`${key}[]`);
+                }
+
                 // Remove any leftover scalar or array form of this key so
                 // multi-value filters (`filters[col][]=a&filters[col][]=b`) are
                 // written correctly and can be fully cleared.
