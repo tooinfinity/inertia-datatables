@@ -831,6 +831,39 @@ describe('useDataTable', () => {
         );
     });
 
+    it('preserves an unkeyed pending search when a keyed table paginates on the same endpoint', () => {
+        global.location.pathname = '/dashboard';
+        global.location.search = '?search=old&custom=preserve';
+
+        const unkeyedData = createMockData({
+            query: { ...createMockData().query, search: 'old' },
+        });
+        const keyedData = createMockData();
+
+        let unkeyedResult: ReturnType<typeof useDataTable> | null = null;
+        let keyedResult: ReturnType<typeof useDataTable> | null = null;
+        const TestWrapper = () => {
+            unkeyedResult = useDataTable({ data: unkeyedData, url: '/dashboard' });
+            keyedResult = useDataTable({ data: keyedData, url: '/dashboard', queryKey: 'users' });
+            return null;
+        };
+        render(<TestWrapper />);
+
+        // The first synchronous visit is still pending when the keyed table
+        // starts its pagination visit, which interrupts the earlier visit.
+        act(() => unkeyedResult!.handleSearchChange('new'));
+        act(() => vi.advanceTimersByTime(300));
+        expect(router.visit).toHaveBeenCalledTimes(1);
+
+        act(() => keyedResult!.handlePageChange(2));
+
+        const paginationVisit = router.visit.mock.calls.at(-1)![0];
+        expect(paginationVisit).toContain('search=new');
+        expect(paginationVisit).not.toContain('search=old');
+        expect(paginationVisit).toContain('users%5Bpage%5D=2');
+        expect(paginationVisit).toContain('custom=preserve');
+    });
+
     it('preserves a submitted search when pagination occurs before the browser URL updates', () => {
         global.location.pathname = '/users';
         global.location.search = '?search=old&custom=preserve';
