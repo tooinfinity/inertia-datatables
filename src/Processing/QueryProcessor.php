@@ -136,17 +136,19 @@ final readonly class QueryProcessor
     }
 
     /**
-     * @return array{debounce: int, per_page_options: array<int, int>, query_keys: array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}}
+     * @return array{debounce: int, max_sorts: int, per_page_options: array<int, int>, query_keys: array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}}
      */
     private function buildConfig(int $perPage, int $maxPerPage): array
     {
         /** @var int $debounce */
         $debounce = config('inertia-datatables.search.debounce', 300);
+        $queryConfig = QueryConfig::fromConfig();
 
         return [
             'debounce' => $debounce,
+            'max_sorts' => $queryConfig->maxSorts,
             'per_page_options' => $this->resolvePerPageOptions($perPage, $maxPerPage),
-            'query_keys' => QueryConfig::fromConfig()->toQueryKeys(),
+            'query_keys' => $queryConfig->toQueryKeys(),
         ];
     }
 

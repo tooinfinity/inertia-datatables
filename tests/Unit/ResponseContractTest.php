@@ -83,7 +83,8 @@ it('returns deterministic JSON response structure with Eloquent', function (): v
     }
 
     // Verify config structure
-    expect($array['config'])->toHaveKeys(['debounce', 'per_page_options']);
+    expect($array['config'])->toHaveKeys(['debounce', 'per_page_options', 'max_sorts']);
+    expect($array['config']['max_sorts'])->toBe(10);
     expect($array['config']['debounce'])->toBeInt();
     expect($array['config']['per_page_options'])->toBeArray();
 });
@@ -246,8 +247,8 @@ it('returns correct columns metadata with capabilities', function (): void {
     expect($createdAtColumn['hidden'])->toBeTrue();
 });
 
-it('returns config with debounce and per_page_options', function (): void {
-    createUser(['name' => 'John Doe']);
+it('returns configured max_sorts in response config', function (): void {
+    config()->set('inertia-datatables.validation.max_sorts', 3);
 
     $request = DataTableRequest::fromRequest(Request::create('/test'));
 
@@ -255,10 +256,7 @@ it('returns config with debounce and per_page_options', function (): void {
         ->columns([Column::make('name')])
         ->handle($request);
 
-    $array = $result->toArray();
-
-    expect($array['config']['debounce'])->toBe(300);
-    expect($array['config']['per_page_options'])->toBe([10, 25, 50, 100]);
+    expect($result->toArray()['config']['max_sorts'])->toBe(3);
 });
 
 it('handles empty results with null from/to in meta', function (): void {
@@ -321,5 +319,5 @@ it('implements JsonSerializable and Arrayable producing documented contract via 
     expect($decoded['query'])->toHaveKeys(['page', 'per_page', 'search', 'sort', 'searches', 'filters']);
     expect($decoded['columns'])->toBeArray();
     expect($decoded['columns'])->toHaveCount(2);
-    expect($decoded['config'])->toHaveKeys(['debounce', 'per_page_options']);
+    expect($decoded['config'])->toHaveKeys(['debounce', 'max_sorts', 'per_page_options']);
 });

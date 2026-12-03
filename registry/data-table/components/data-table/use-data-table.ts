@@ -1260,7 +1260,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
         // Matches the backend `max_sorts` default (config `validation.max_sorts`).
         // The backend enforces its configured maximum on every request; this is
         // the frontend-side cap that prevents exceeding it before the round trip.
-        maxMultiSortColCount: 10,
+        maxMultiSortColCount: initialData.config?.max_sorts ?? 10,
         getRowId: (row: TData, index: number) => {
             // A custom `rowKey` always wins, preserving the public API.
             if (rowKey) {

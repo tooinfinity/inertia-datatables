@@ -468,7 +468,8 @@ describe('QueryProcessor', function (): void {
 
         $result = $processor->process($query, $request);
 
-        expect($result->config)->toHaveKeys(['debounce', 'per_page_options']);
+        expect($result->config)->toHaveKeys(['debounce', 'max_sorts', 'per_page_options']);
+        expect($result->config['max_sorts'])->toBe(10);
         expect($result->config['debounce'])->toBeInt();
         expect($result->config['per_page_options'])->toBeArray();
     });

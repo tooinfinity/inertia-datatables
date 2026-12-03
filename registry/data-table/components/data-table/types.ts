@@ -135,6 +135,7 @@ export interface DataTableQueryKeys {
 
 export interface DataTableConfig {
     debounce: number;
+    max_sorts?: number;
     per_page_options: number[];
     query_keys?: DataTableQueryKeys;
 }
