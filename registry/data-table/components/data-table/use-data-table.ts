@@ -1129,10 +1129,6 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     }, [url]);
 
     useEffect(() => {
-        if (queryKey === undefined) {
-            return;
-        }
-
         return () => {
             const endpoint = pendingEndpointRef.current;
             if (!endpoint) {
