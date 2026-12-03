@@ -78,15 +78,28 @@ function isDataTableQueryKey(key: string, keys: QueryKeys, queryKey?: string): b
     );
 }
 
-const pendingEndpointQueries = new Map<
-    string,
-    { revision: number; tables: Map<string, URLSearchParams> }
->();
+interface PendingEndpointQuery {
+    revision: number;
+    tables: Map<string, URLSearchParams>;
+    unkeyed: { query: URLSearchParams; keys: QueryKeys } | null;
+}
+
+const pendingEndpointQueries = new Map<string, PendingEndpointQuery>();
 let pendingEndpointQueryRevision = 0;
 
 function mergePendingEndpointQueries(current: URLSearchParams, endpoint: string): URLSearchParams {
     const pending = pendingEndpointQueries.get(endpoint);
     const merged = new URLSearchParams(current);
+
+    // An unkeyed table owns the legacy flat parameter names. Replace that
+    // complete namespace (including keys explicitly cleared by the user)
+    // before applying keyed table updates.
+    if (pending?.unkeyed) {
+        Array.from(merged.keys())
+            .filter((key) => isDataTableQueryKey(key, pending.unkeyed!.keys))
+            .forEach((key) => merged.delete(key));
+        pending.unkeyed.query.forEach((value, key) => merged.append(key, value));
+    }
 
     pending?.tables.forEach((query, queryKey) => {
         const prefix = `${queryKey}[`;
@@ -665,15 +678,31 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 const pending = pendingEndpointQueries.get(pendingEndpoint) ?? {
                     revision: pendingRevision,
                     tables: new Map<string, URLSearchParams>(),
+                    unkeyed: null,
                 };
                 pending.revision = pendingRevision;
-                const ownQuery = new URLSearchParams();
-                currentParams.forEach((value, key) => {
-                    if (key.startsWith(`${queryKey}[`)) {
-                        ownQuery.append(key, value);
-                    }
-                });
-                pending.tables.set(queryKey, ownQuery);
+
+                if (queryKey === undefined) {
+                    const ownQuery = new URLSearchParams();
+                    currentParams.forEach((value, key) => {
+                        if (isDataTableQueryKey(key, KEYS)) {
+                            ownQuery.append(key, value);
+                        }
+                    });
+                    pending.unkeyed = {
+                        query: ownQuery,
+                        keys: KEYS,
+                    };
+                } else {
+                    const ownQuery = new URLSearchParams();
+                    currentParams.forEach((value, key) => {
+                        if (key.startsWith(`${queryKey}[`)) {
+                            ownQuery.append(key, value);
+                        }
+                    });
+                    pending.tables.set(queryKey, ownQuery);
+                }
+
                 pendingEndpointQueries.set(pendingEndpoint, pending);
             }
 
