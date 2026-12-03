@@ -2,6 +2,7 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
+- expose configured maximum sort columns to the frontend ([#176](https://github.com/tooinfinity/inertia-datatables/issues/176)) ([14f3799](https://github.com/tooinfinity/inertia-datatables/commit/14f3799a467ee740601faa176525e498c037e286))
 - add multi-select filter support ([#109](https://github.com/tooinfinity/inertia-datatables/issues/109)) ([commit](https://github.com/tooinfinity/inertia-datatables/commit/449efe64b549342b4a74cbccb582c806f895447b))
 - fix boolean filter selection persistence after server responses ([#180](https://github.com/tooinfinity/inertia-datatables/issues/180)) ([81f1944](https://github.com/tooinfinity/inertia-datatables/commit/81f1944592f38d2f4f51e7a9b0c8fa9fea3b2290))
 - return 422 for malformed filter requests ([#179](https://github.com/tooinfinity/inertia-datatables/issues/179)) ([d037cb5](https://github.com/tooinfinity/inertia-datatables/commit/d037cb59f1f28a3dc1974e64521e435796211634))

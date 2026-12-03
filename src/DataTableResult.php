@@ -23,7 +23,7 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
      * @param  LengthAwarePaginator<array-key, T>  $paginator
      * @param  array<int, array{name: string, label: string, searchable: bool, sortable: bool, filterable: bool, hidden: bool, filter_type: string|null, filter_options: array<int, array{value: int|string, label: string}>, align: string}>  $columns
      * @param  array{page: int, per_page: int, search: string, sort: array<int, array{column: string, direction: string}>, searches: array<int, array{column: string, value: string}>, filters: array<int, array{column: string, value: mixed}>}  $query
-     * @param  array{debounce: int, per_page_options: array<int, int>, query_keys: array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}}  $config
+     * @param  array{debounce: int, max_sorts: int, per_page_options: array<int, int>, query_keys: array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}}  $config
      * @param  array<int, array<string, mixed>>  $computedValues
      * @param  array<int, string>  $responseKeys
      */
@@ -45,7 +45,7 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
      *     meta: array{current_page: int, per_page: int, from: int|null, to: int|null, total: int, last_page: int},
      *     query: array{page: int, per_page: int, search: string, sort: array<int, array{column: string, direction: string}>, searches: array<int, array{column: string, value: string}>, filters: array<int, array{column: string, value: mixed}>},
      *     columns: array<int, array{name: string, label: string, searchable: bool, sortable: bool, filterable: bool, hidden: bool, filter_type: string|null, filter_options: array<int, array{value: int|string, label: string}>, align: string}>,
-     *     config: array{debounce: int, per_page_options: array<int, int>, query_keys: array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}}
+     *     config: array{debounce: int, max_sorts: int, per_page_options: array<int, int>, query_keys: array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}}
      * }
      */
     public function jsonSerialize(): array
@@ -72,7 +72,7 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
      *     meta: array{current_page: int, per_page: int, from: int|null, to: int|null, total: int, last_page: int},
      *     query: array{page: int, per_page: int, search: string, sort: array<int, array{column: string, direction: string}>, searches: array<int, array{column: string, value: string}>, filters: array<int, array{column: string, value: mixed}>},
      *     columns: array<int, array{name: string, label: string, searchable: bool, sortable: bool, filterable: bool, hidden: bool, filter_type: string|null, filter_options: array<int, array{value: int|string, label: string}>, align: string}>,
-     *     config: array{debounce: int, per_page_options: array<int, int>, query_keys: array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}}
+     *     config: array{debounce: int, max_sorts: int, per_page_options: array<int, int>, query_keys: array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}}
      * }
      */
     public function toArray(): array

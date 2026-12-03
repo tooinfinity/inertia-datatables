@@ -102,7 +102,7 @@ The `validation` configuration protects your application against excessive paylo
 | `max_search_length` | `500` | Maximum character length for global and column searches |
 | `max_filter_value_length` | `500` | Maximum character length for individual filter values |
 | `max_filter_values` | `20` | Maximum number of values in a multi-value filter array |
-| `max_sorts` | `10` | Maximum number of sort columns permitted per request |
+| `max_sorts` | `10` | Maximum number of sort columns permitted per request. Returned as `config.max_sorts` from the `QueryConfig` used to parse the request, and used by the frontend multi-sort limit (falls back to `10` for older responses). |
 | `max_filters` | `20` | Maximum number of column filters permitted per request |
 | `max_searches` | `20` | Maximum number of column-specific searches permitted per request |
 
@@ -691,6 +691,7 @@ interface DataTableQuery {
 
 interface DataTableConfig {
     debounce: number;
+    max_sorts?: number;
     per_page_options: number[];
 }
 
@@ -1089,6 +1090,7 @@ The package implements strict allow-lists for both requests and response data:
   ],
   "config": {
     "debounce": 300,
+    "max_sorts": 10,
     "per_page_options": [10, 25, 50, 100]
   }
 }

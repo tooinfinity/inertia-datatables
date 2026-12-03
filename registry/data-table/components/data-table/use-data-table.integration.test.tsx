@@ -223,12 +223,17 @@ describe('useDataTable sorting (real TanStack Table)', () => {
         vi.restoreAllMocks();
     });
 
-    function renderSortableTable() {
+    function renderSortableTable(maxSorts?: number) {
         const initialData = createIntegrationData({
             data: [
                 { id: 1, name: 'Ada', email: 'ada@example.com', status: 'active' },
                 { id: 2, name: 'Linus', email: 'linus@example.com', status: 'inactive' },
             ],
+            config: {
+                debounce: 300,
+                per_page_options: [10, 25, 50, 100],
+                ...(maxSorts === undefined ? {} : { max_sorts: maxSorts }),
+            },
         });
         let capturedResult: any = null;
         const TestWrapper = () => {
@@ -259,6 +264,21 @@ describe('useDataTable sorting (real TanStack Table)', () => {
         // Matches the backend `max_sorts` default; the backend remains
         // authoritative and caps sorts per request via SortCollection::limit().
         expect(result.table.options.maxMultiSortColCount).toBe(10);
+    });
+
+    it('uses the backend max_sorts value to limit simultaneous sorting columns', () => {
+        const result = renderSortableTable(2);
+        const name = () => columnById(result, 'name');
+        const email = () => columnById(result, 'email');
+        const status = () => columnById(result, 'status');
+
+        expect(result.table.options.maxMultiSortColCount).toBe(2);
+
+        act(() => name().getToggleSortingHandler()({ shiftKey: false } as unknown as MouseEvent));
+        act(() => email().getToggleSortingHandler()({ shiftKey: true } as unknown as MouseEvent));
+        act(() => status().getToggleSortingHandler()({ shiftKey: true } as unknown as MouseEvent));
+
+        expect(result.table.state.sorting).toHaveLength(2);
     });
 
     it('cycles a column through unsorted → ascending → descending → unsorted', () => {
