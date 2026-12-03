@@ -87,14 +87,18 @@ interface PendingEndpointQuery {
 const pendingEndpointQueries = new Map<string, PendingEndpointQuery>();
 let pendingEndpointQueryRevision = 0;
 
-function mergePendingEndpointQueries(current: URLSearchParams, endpoint: string): URLSearchParams {
+function mergePendingEndpointQueries(
+    current: URLSearchParams,
+    endpoint: string,
+    includeUnkeyed: boolean
+): URLSearchParams {
     const pending = pendingEndpointQueries.get(endpoint);
     const merged = new URLSearchParams(current);
 
-    // An unkeyed table owns the legacy flat parameter names. Replace that
-    // complete namespace (including keys explicitly cleared by the user)
-    // before applying keyed table updates.
-    if (pending?.unkeyed) {
+    // A keyed table may replace an unkeyed table's in-flight visit, so carry
+    // its complete flat namespace (including explicitly cleared keys). An
+    // unkeyed table must not merge its own pending snapshot into its next visit.
+    if (includeUnkeyed && pending?.unkeyed) {
         Array.from(merged.keys())
             .filter((key) => isDataTableQueryKey(key, pending.unkeyed!.keys))
             .forEach((key) => merged.delete(key));
@@ -617,7 +621,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                             currentParams.append(key, value);
                         }
                     });
-                    currentParams = mergePendingEndpointQueries(currentParams, endpointKey);
+                    currentParams = mergePendingEndpointQueries(currentParams, endpointKey, true);
                 } else if (endpointUrl.pathname === window.location.pathname) {
                     currentParams = mergeEndpointQuery(
                         new URLSearchParams(window.location.search),
@@ -628,7 +632,8 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     );
                     currentParams = mergePendingEndpointQueries(
                         currentParams,
-                        `${endpointUrl.origin}${endpointUrl.pathname}`
+                        `${endpointUrl.origin}${endpointUrl.pathname}`,
+                        queryKey !== undefined
                     );
                     endpointQueryRef.current = currentParams;
                 } else {
@@ -638,7 +643,8 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 currentParams = new URLSearchParams(window.location.search);
                 currentParams = mergePendingEndpointQueries(
                     currentParams,
-                    `${endpointUrl.origin}${endpointUrl.pathname}`
+                    `${endpointUrl.origin}${endpointUrl.pathname}`,
+                    queryKey !== undefined
                 );
             }
             Object.entries(params).forEach(([key, value]) => {
