@@ -681,9 +681,21 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             if (endpointUrl.pathname === window.location.pathname) {
                 pendingEndpoint = `${endpointUrl.origin}${endpointUrl.pathname}`;
                 if (pendingEndpointRef.current && pendingEndpointRef.current !== pendingEndpoint) {
-                    pendingEndpointQueries
-                        .get(pendingEndpointRef.current)
-                        ?.tables.delete(queryKey);
+                    const previousPending = pendingEndpointQueries.get(pendingEndpointRef.current);
+                    if (queryKey === undefined) {
+                        if (previousPending) {
+                            previousPending.unkeyed = null;
+                        }
+                    } else {
+                        previousPending?.tables.delete(queryKey);
+                    }
+                    if (
+                        previousPending &&
+                        previousPending.tables.size === 0 &&
+                        previousPending.unkeyed === null
+                    ) {
+                        pendingEndpointQueries.delete(pendingEndpointRef.current);
+                    }
                 }
                 pendingEndpointRef.current = pendingEndpoint;
                 pendingRevision = ++pendingEndpointQueryRevision;
@@ -746,9 +758,12 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 preserveScroll: true,
                 preserveState: true,
                 ...restVisitOptions,
-                only: only ?? Array.from(new Set([dataPropName, ...getPendingEndpointDataProps(
-                    `${endpointUrl.origin}${endpointUrl.pathname}`
-                )])) ,
+                only: Array.from(
+                    new Set([
+                        ...(only ?? [dataPropName]),
+                        ...getPendingEndpointDataProps(`${endpointUrl.origin}${endpointUrl.pathname}`),
+                    ])
+                ),
                 replace: overrides.forceReplace ? true : replace ?? overrides.replace ?? false,
                 onStart: () => {
                     setIsLoading(true);
