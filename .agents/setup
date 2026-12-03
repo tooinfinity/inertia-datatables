@@ -49,10 +49,10 @@ install_composer_dependencies() {
 
 install_node_dependencies() {
   # CI installs with npm ci, which always deletes node_modules. Skip it when the
-  # restored node_modules was installed from the same lockfile and Node version.
+  # restored node_modules was installed from the same manifests and Node version.
   local marker=node_modules/.orb-setup-fingerprint
   local fingerprint
-  fingerprint="$(node --version) $(sha256sum package-lock.json | cut -d' ' -f1)"
+  fingerprint="$(node --version) $(sha256sum package.json package-lock.json | cut -d' ' -f1 | tr '\n' ' ')"
   if [[ -f "$marker" && "$(cat "$marker")" == "$fingerprint" ]]; then
     echo "node_modules matches package-lock.json"
     return
