@@ -23,6 +23,18 @@ final readonly class QueryConfig
         public int $maxSearches = 20,
     ) {}
 
+    public static function validateQueryKey(string $queryKey, ?self $queryConfig = null): void
+    {
+        if (preg_match('/\\A[a-zA-Z][a-zA-Z0-9_-]*\\z/', $queryKey) !== 1) {
+            throw new InvalidArgumentException('DataTable queryKey must start with a letter and contain only letters, numbers, underscores, or hyphens.');
+        }
+
+        $queryConfig ??= self::fromConfig();
+        if (in_array($queryKey, $queryConfig->toQueryKeys(), true)) {
+            throw new InvalidArgumentException('DataTable queryKey must not match a configured query parameter name.');
+        }
+    }
+
     public static function fromConfig(): self
     {
         /** @var array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string} $queryConfig */

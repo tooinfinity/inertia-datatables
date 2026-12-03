@@ -96,6 +96,8 @@ export interface DataTableVisitOptions {
     onFinish?: () => void;
     /** Called after a successful response. */
     onSuccess?: () => void;
+    /** Called when an in-progress visit is cancelled. */
+    onCancel?: () => void;
     /** Called when the endpoint answered with validation errors. */
     onError?: (_errors: DataTableErrors) => void;
     /** Called when the endpoint answered with a 4xx or 5xx status. */
@@ -173,6 +175,8 @@ export interface DataTableOptions<TData extends RowData = Record<string, unknown
      */
     url?: string;
     dataPropName?: string;
+    /** Stable, unique URL query namespace for this table. */
+    queryKey?: string;
     /**
      * Optional column definition overrides.
      *

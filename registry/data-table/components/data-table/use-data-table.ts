@@ -63,11 +63,164 @@ const DEFAULT_QUERY_KEYS: QueryKeys = {
  * endpoint query, preserving any parameters already configured on the endpoint
  * URL itself. Empty values are skipped so they do not pollute the URL.
  */
+function isDataTableQueryKey(key: string, keys: QueryKeys, queryKey?: string): boolean {
+    if (queryKey !== undefined) {
+        return key.startsWith(`${queryKey}[`);
+    }
+
+    return (
+        key === keys.page ||
+        key === keys.per_page ||
+        key === keys.search ||
+        key === keys.sort ||
+        key.startsWith(`${keys.searches}[`) ||
+        key.startsWith(`${keys.filters}[`)
+    );
+}
+
+interface PendingEndpointQuery {
+    revision: number;
+    tables: Map<string, { query: URLSearchParams; dataPropName: string }>;
+    unkeyed: { query: URLSearchParams; keys: QueryKeys; dataPropName: string } | null;
+}
+
+const pendingEndpointQueries = new Map<string, PendingEndpointQuery>();
+let pendingEndpointQueryRevision = 0;
+
+function mergePendingEndpointQueries(
+    current: URLSearchParams,
+    endpoint: string,
+    includeUnkeyed: boolean
+): URLSearchParams {
+    const pending = pendingEndpointQueries.get(endpoint);
+    const merged = new URLSearchParams(current);
+
+    // A keyed table may replace an unkeyed table's in-flight visit, so carry
+    // its complete flat namespace (including explicitly cleared keys). An
+    // unkeyed table must not merge its own pending snapshot into its next visit.
+    if (includeUnkeyed && pending?.unkeyed) {
+        Array.from(merged.keys())
+            .filter((key) => isDataTableQueryKey(key, pending.unkeyed!.keys))
+            .forEach((key) => merged.delete(key));
+        pending.unkeyed.query.forEach((value, key) => merged.append(key, value));
+    }
+
+    pending?.tables.forEach(({ query }, queryKey) => {
+        const prefix = `${queryKey}[`;
+        Array.from(merged.keys())
+            .filter((key) => key.startsWith(prefix))
+            .forEach((key) => merged.delete(key));
+        query.forEach((value, key) => merged.append(key, value));
+    });
+
+    return merged;
+}
+
+function getPendingEndpointDataProps(endpoint: string): string[] {
+    const pending = pendingEndpointQueries.get(endpoint);
+    if (!pending) {
+        return [];
+    }
+
+    return [
+        ...(pending.unkeyed ? [pending.unkeyed.dataPropName] : []),
+        ...Array.from(pending.tables.values(), ({ dataPropName }) => dataPropName),
+    ];
+}
+
+function mergeEndpointQuery(
+    current: URLSearchParams,
+    retained: URLSearchParams,
+    configured: URLSearchParams,
+    keys: QueryKeys,
+    queryKey?: string
+): URLSearchParams {
+    const merged = new URLSearchParams(current);
+
+    new Set(configured.keys()).forEach((key) => {
+        if (isDataTableQueryKey(key, keys, queryKey)) {
+            return;
+        }
+
+        merged.delete(key);
+        configured.getAll(key).forEach((value) => merged.append(key, value));
+    });
+
+    Array.from(merged.keys())
+        .filter((key) => isDataTableQueryKey(key, keys, queryKey))
+        .forEach((key) => merged.delete(key));
+
+    retained.forEach((value, key) => {
+        if (isDataTableQueryKey(key, keys, queryKey)) {
+            merged.append(key, value);
+        }
+    });
+
+    return merged;
+}
+
+function unkeyedQueryKey(key: string, queryKey: string): string {
+    return key.slice(queryKey.length + 1, -1);
+}
+
+function isUnkeyedDataTableQueryKey(key: string, keys: QueryKeys, queryKey?: string): boolean {
+    if (queryKey === undefined) {
+        return false;
+    }
+
+    const page = unkeyedQueryKey(keys.page, queryKey);
+    const perPage = unkeyedQueryKey(keys.per_page, queryKey);
+    const search = unkeyedQueryKey(keys.search, queryKey);
+    const searches = unkeyedQueryKey(keys.searches, queryKey);
+    const sort = unkeyedQueryKey(keys.sort, queryKey);
+    const filters = unkeyedQueryKey(keys.filters, queryKey);
+
+    return (
+        key === page ||
+        key === perPage ||
+        key === search ||
+        key === sort ||
+        key.startsWith(`${searches}[`) ||
+        key.startsWith(`${filters}[`)
+    );
+}
+
+function mergeKeyedEndpointQuery(
+    current: URLSearchParams,
+    configured: URLSearchParams,
+    keys: QueryKeys,
+    queryKey: string
+): URLSearchParams {
+    const merged = new URLSearchParams(current);
+
+    new Set(configured.keys()).forEach((key) => {
+        if (isUnkeyedDataTableQueryKey(key, keys, queryKey)) {
+            return;
+        }
+
+        if (isDataTableQueryKey(key, keys, queryKey)) {
+            if (!merged.has(key)) {
+                configured.getAll(key).forEach((value) => merged.append(key, value));
+            }
+            return;
+        }
+
+        merged.delete(key);
+        configured.getAll(key).forEach((value) => merged.append(key, value));
+    });
+
+    return merged;
+}
+
 function seedEndpointQuery(
     params: URLSearchParams,
     query: DataTableQuery,
-    keys: QueryKeys
+    keys: QueryKeys,
+    queryKey?: string
 ): URLSearchParams {
+    Array.from(params.keys())
+        .filter((key) => isUnkeyedDataTableQueryKey(key, keys, queryKey))
+        .forEach((key) => params.delete(key));
     const setIfMissing = (key: string, value: string | undefined) => {
         if (value !== '' && value !== null && value !== undefined && !params.has(key)) {
             params.set(key, value);
@@ -121,12 +274,6 @@ function useInertiaPageProps(): Record<string, unknown> | null {
     }
 }
 
-/**
- * Detects whether the bundle runs in a development environment.
- *
- * Vite exposes `import.meta.env.DEV`, every other toolchain is detected
- * through `process.env.NODE_ENV`.
- */
 function isDevelopmentEnvironment(): boolean {
     const viteDev = (import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV;
 
@@ -148,6 +295,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     actions,
     visitOptions,
     url,
+    queryKey,
     rowKey,
     enableRowSelection,
     onRowSelectionChange,
@@ -162,6 +310,9 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     // time. When `url` is omitted the browser location is the source of truth,
     // so we only track state for explicit endpoints.
     const endpointQueryRef = useRef<URLSearchParams | null>(null);
+    const pendingEndpointRef = useRef<string | null>(null);
+    const endpointSeedQueryRef = useRef<URLSearchParams | null>(null);
+    const endpointBaseQueryRef = useRef<URLSearchParams | null>(null);
     const endpointUrlRef = useRef<string | null>(null);
     // Track the last value sent to the server for each debounced field
     const lastSentRef = useRef<{
@@ -200,13 +351,37 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
 
     const debounceMs = initialData.config?.debounce ?? 300;
     const perPageOptions = initialData.config?.per_page_options ?? [10, 25, 50, 100];
-    const KEYS: QueryKeys = useMemo<QueryKeys>(
-        () => ({
+    const KEYS: QueryKeys = useMemo<QueryKeys>(() => {
+        const keys = {
             ...DEFAULT_QUERY_KEYS,
-            ...(initialData.config?.query_keys),
-        }),
-        [initialData.config?.query_keys]
-    );
+            ...initialData.config?.query_keys,
+        };
+
+        if (queryKey === undefined) {
+            return keys;
+        }
+
+        if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(queryKey)) {
+            throw new Error(
+                '[inertia-datatables] queryKey must start with a letter and contain only letters, numbers, underscores, or hyphens.'
+            );
+        }
+
+        if (Object.values(keys).includes(queryKey)) {
+            throw new Error(
+                `[inertia-datatables] queryKey "${queryKey}" cannot match a configured query parameter name.`
+            );
+        }
+
+        return {
+            page: `${queryKey}[${keys.page}]`,
+            per_page: `${queryKey}[${keys.per_page}]`,
+            search: `${queryKey}[${keys.search}]`,
+            searches: `${queryKey}[${keys.searches}]`,
+            sort: `${queryKey}[${keys.sort}]`,
+            filters: `${queryKey}[${keys.filters}]`,
+        };
+    }, [initialData.config?.query_keys, queryKey]);
 
     const initialColumnVisibility = useMemo<Record<string, boolean>>(() => {
         const visibility: Record<string, boolean> = {};
@@ -412,18 +587,82 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                     // seed any DataTable-owned parameters from the initial
                     // server state that are not already configured on the
                     // endpoint URL itself.
-                    endpointQueryRef.current = seedEndpointQuery(
+                    endpointBaseQueryRef.current = new URLSearchParams(endpointUrl.search);
+                    endpointSeedQueryRef.current = seedEndpointQuery(
                         new URLSearchParams(endpointUrl.search),
                         initialData.query,
-                        KEYS
+                        KEYS,
+                        queryKey
                     );
+                    endpointQueryRef.current = new URLSearchParams(endpointSeedQueryRef.current);
                     endpointUrlRef.current = url;
                 }
-                currentParams = new URLSearchParams(endpointQueryRef.current!.toString());
+                // When the explicit endpoint is the current page, merge the
+                // latest browser query with this table's retained parameters.
+                // The retained table keys cover pending visits and clears that
+                // have not yet been reflected in the browser URL; browser keys
+                // preserve other tables' state and unrelated parameters.
+                if (endpointUrl.pathname === window.location.pathname && queryKey !== undefined) {
+                    const endpointKey = `${endpointUrl.origin}${endpointUrl.pathname}`;
+                    currentParams = mergeKeyedEndpointQuery(
+                        new URLSearchParams(window.location.search),
+                        endpointBaseQueryRef.current!,
+                        KEYS,
+                        queryKey
+                    );
+
+                    // Seed the table's initial server state only when the browser
+                    // URL does not yet contain it. Live URL values remain authoritative.
+                    const endpointSeedQuery = endpointSeedQueryRef.current;
+                    endpointSeedQueryRef.current = null;
+                    const existingKeys = new Set(currentParams.keys());
+                    endpointSeedQuery?.forEach((value, key) => {
+                        if (isDataTableQueryKey(key, KEYS, queryKey) && !existingKeys.has(key)) {
+                            currentParams.append(key, value);
+                        }
+                    });
+                    currentParams = mergePendingEndpointQueries(currentParams, endpointKey, true);
+                } else if (endpointUrl.pathname === window.location.pathname) {
+                    currentParams = mergeEndpointQuery(
+                        new URLSearchParams(window.location.search),
+                        endpointQueryRef.current!,
+                        endpointBaseQueryRef.current!,
+                        KEYS,
+                        queryKey
+                    );
+                    currentParams = mergePendingEndpointQueries(
+                        currentParams,
+                        `${endpointUrl.origin}${endpointUrl.pathname}`,
+                        queryKey !== undefined
+                    );
+                    endpointQueryRef.current = currentParams;
+                } else {
+                    currentParams = new URLSearchParams(endpointQueryRef.current!.toString());
+                }
             } else {
                 currentParams = new URLSearchParams(window.location.search);
+                currentParams = mergePendingEndpointQueries(
+                    currentParams,
+                    `${endpointUrl.origin}${endpointUrl.pathname}`,
+                    queryKey !== undefined
+                );
             }
             Object.entries(params).forEach(([key, value]) => {
+                if (
+                    url &&
+                    queryKey !== undefined &&
+                    value === '' ||
+                    value === null ||
+                    value === undefined ||
+                    (Array.isArray(value) && value.length === 0)
+                ) {
+                    // An explicit clear must also remove the value from the
+                    // configured endpoint baseline so a later visit cannot
+                    // seed it back after the browser URL has been updated.
+                    endpointBaseQueryRef.current?.delete(key);
+                    endpointBaseQueryRef.current?.delete(`${key}[]`);
+                }
+
                 // Remove any leftover scalar or array form of this key so
                 // multi-value filters (`filters[col][]=a&filters[col][]=b`) are
                 // written correctly and can be fully cleared.
@@ -439,15 +678,81 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
 
             // Persist the effective query for explicit endpoints so cleared
             // parameters stay cleared and unrelated state survives pagination.
+            let pendingEndpoint: string | null = null;
+            let pendingRevision: number | null = null;
             if (url) {
                 endpointQueryRef.current = currentParams;
             }
+
+            if (endpointUrl.pathname === window.location.pathname) {
+                pendingEndpoint = `${endpointUrl.origin}${endpointUrl.pathname}`;
+                if (pendingEndpointRef.current && pendingEndpointRef.current !== pendingEndpoint) {
+                    const previousPending = pendingEndpointQueries.get(pendingEndpointRef.current);
+                    if (queryKey === undefined) {
+                        if (previousPending) {
+                            previousPending.unkeyed = null;
+                        }
+                    } else {
+                        previousPending?.tables.delete(queryKey);
+                    }
+                    if (
+                        previousPending &&
+                        previousPending.tables.size === 0 &&
+                        previousPending.unkeyed === null
+                    ) {
+                        pendingEndpointQueries.delete(pendingEndpointRef.current);
+                    }
+                }
+                pendingEndpointRef.current = pendingEndpoint;
+                pendingRevision = ++pendingEndpointQueryRevision;
+                const pending = pendingEndpointQueries.get(pendingEndpoint) ?? {
+                    revision: pendingRevision,
+                    tables: new Map<string, { query: URLSearchParams; dataPropName: string }>(),
+                    unkeyed: null,
+                };
+                pending.revision = pendingRevision;
+
+                if (queryKey === undefined) {
+                    const ownQuery = new URLSearchParams();
+                    currentParams.forEach((value, key) => {
+                        if (isDataTableQueryKey(key, KEYS)) {
+                            ownQuery.append(key, value);
+                        }
+                    });
+                    pending.unkeyed = {
+                        query: ownQuery,
+                        keys: KEYS,
+                        dataPropName,
+                    };
+                } else {
+                    const ownQuery = new URLSearchParams();
+                    currentParams.forEach((value, key) => {
+                        if (key.startsWith(`${queryKey}[`)) {
+                            ownQuery.append(key, value);
+                        }
+                    });
+                    pending.tables.set(queryKey, { query: ownQuery, dataPropName });
+                }
+
+                pendingEndpointQueries.set(pendingEndpoint, pending);
+            }
+
+            const settlePendingEndpoint = () => {
+                if (
+                    pendingEndpoint !== null &&
+                    pendingRevision !== null &&
+                    pendingEndpointQueries.get(pendingEndpoint)?.revision === pendingRevision
+                ) {
+                    pendingEndpointQueries.delete(pendingEndpoint);
+                }
+            };
 
             const {
                 onStart,
                 onFinish,
                 onSuccess,
                 onError,
+                onCancel,
                 onHttpException,
                 onNetworkError,
                 replace,
@@ -459,7 +764,12 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 preserveScroll: true,
                 preserveState: true,
                 ...restVisitOptions,
-                only: only ?? [dataPropName],
+                only: Array.from(
+                    new Set([
+                        ...(only ?? [dataPropName]),
+                        ...getPendingEndpointDataProps(`${endpointUrl.origin}${endpointUrl.pathname}`),
+                    ])
+                ),
                 replace: overrides.forceReplace ? true : replace ?? overrides.replace ?? false,
                 onStart: () => {
                     setIsLoading(true);
@@ -468,27 +778,37 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 },
                 onFinish: () => {
                     setIsLoading(false);
+                    settlePendingEndpoint();
                     onFinish?.();
                 },
                 onSuccess: () => {
+                    settlePendingEndpoint();
                     onSuccess?.();
+                },
+                onCancel: () => {
+                    setIsLoading(false);
+                    settlePendingEndpoint();
+                    onCancel?.();
                 },
                 onError: (errors: DataTableErrors) => {
                     setIsLoading(false);
+                    settlePendingEndpoint();
                     setError(errors);
                     onError?.(errors);
                 },
                 onHttpException: (response: DataTableHttpException) => {
                     setIsLoading(false);
+                    settlePendingEndpoint();
                     onHttpException?.(response);
                 },
                 onNetworkError: (networkError: Error) => {
                     setIsLoading(false);
+                    settlePendingEndpoint();
                     onNetworkError?.(networkError);
                 },
             });
         },
-        [dataPropName, visitOptions, url, KEYS, initialData.query]
+        [dataPropName, visitOptions, url, KEYS, initialData.query, queryKey]
     );
 
     const debouncedVisit = useCallback(
@@ -828,6 +1148,27 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             debounceTimersRef.current = {};
         };
     }, [url]);
+
+    useEffect(() => {
+        return () => {
+            const endpoint = pendingEndpointRef.current;
+            if (!endpoint) {
+                return;
+            }
+
+            const pending = pendingEndpointQueries.get(endpoint);
+            if (queryKey === undefined) {
+                if (pending) {
+                    pending.unkeyed = null;
+                }
+            } else {
+                pending?.tables.delete(queryKey);
+            }
+            if (pending && pending.tables.size === 0 && pending.unkeyed === null) {
+                pendingEndpointQueries.delete(endpoint);
+            }
+        };
+    }, [queryKey, url]);
 
     if (!mountedRef.current) {
         mountedRef.current = true;

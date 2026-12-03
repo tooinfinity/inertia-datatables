@@ -29,6 +29,8 @@ export interface DataTableProps<TData extends RowData> {
     data: DataTableResponse<TData>;
     children?: ReactNode;
     dataPropName?: string;
+    /** Stable, unique URL query namespace for this table. */
+    queryKey?: string;
     /** Column definition overrides, matched against the server columns by id. */
     columns?: DataTableColumnDef<TData>[];
     /** Cell renderers keyed by column name. */
@@ -71,6 +73,7 @@ const DataTableComponent = forwardRef<HTMLTableElement, DataTableProps<Record<st
             data,
             children,
             dataPropName = 'data',
+            queryKey,
             columns,
             cells,
             actions,
@@ -116,6 +119,7 @@ const DataTableComponent = forwardRef<HTMLTableElement, DataTableProps<Record<st
         } = useDataTable<Record<string, unknown>>({
             data,
             dataPropName,
+            queryKey,
             columns,
             cells,
             actions,
