@@ -249,15 +249,21 @@ Column::make('email')
 
 ### Relation, Aliased and Computed Columns
 
-A column name is both the response key and the database column. When they differ,
-declare the database expression with `->field()`, read the value from a relationship
-with `->relation()` or compute the value with `->value()`.
+A column name is both the response key and the database column identifier. When
+they differ, map a database column to the response key with `->field()`, read the
+value from a relationship with `->relation()` or compute the value with `->value()`.
 
-#### `->field()` — a different database expression
+#### `->field()` — map a database column
 
-`->field()` keeps the response key separate from the database expression. The
-expression is used to search, sort and filter the column and is selected for you,
-so the value is exposed under the column name:
+`->field()` maps a string database column identifier to the response key. Plain
+and qualified names such as `users.name` are supported. The existing
+`column as response_key` alias syntax is also supported when the alias matches
+the column's response key, for example `users.name as author_name`. Arbitrary
+SQL expressions such as `CONCAT(first_name, ' ', last_name)` are not supported.
+
+When this field supplies the response value, the database column is selected
+automatically and used by applicable built-in search, sorting and filtering
+operations:
 
 ```php
 $posts = DataTable::query(
@@ -308,9 +314,10 @@ $posts = DataTable::query(Post::query())
     ->handle();
 ```
 
-The computed value is added to the response under the column name. The computed
-value is not part of the query, so searching and sorting a computed column needs
-a custom callback.
+The computed value is added to the response under the column name. It is not part
+of the query and does not provide database-level searching or sorting. Use
+`searchUsing()`, `sortUsing()` or `filterUsing()` to customize the corresponding
+database behavior.
 
 #### Custom search, sort and filter callbacks
 

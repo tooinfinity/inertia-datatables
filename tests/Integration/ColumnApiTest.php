@@ -166,6 +166,11 @@ describe('Column API: database fields', function (): void {
         expect($result->paginator->first()->title)->toBe('Second post');
     });
 
+    it('requires a string column identifier instead of a query expression', function (): void {
+        expect(fn (): Column => Column::make('full_name')->field(DB::raw("CONCAT(first_name, ' ', last_name)")))
+            ->toThrow(TypeError::class);
+    });
+
     it('preserves ordinary columns on aliased tables when a field is added', function (): void {
         createPost('Aliased post', 'Ada Lovelace');
 
