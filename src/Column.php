@@ -123,7 +123,7 @@ final readonly class Column implements JsonSerializable
 
         foreach ($enumClass::cases() as $case) {
             /** @var BackedEnum $case */
-            $label = isset($labelResolver) ? ($labelResolver)($case) : null;
+            $label = $labelResolver ? ($labelResolver)($case) : null;
             $label ??= $labels[$case->value] ?? null;
             $label ??= $this->defaultLabel($case->name);
 
