@@ -159,7 +159,6 @@ export interface DataTableState {
 
 export interface DataTableOptions<TData extends RowData = Record<string, unknown>> {
     data: DataTableResponse<TData>;
-    onDataChange?: (_data: DataTableResponse<TData>) => void;
     /**
      * Optional explicit endpoint URL for the DataTable visits.
      *
