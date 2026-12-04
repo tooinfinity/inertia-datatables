@@ -105,6 +105,20 @@ describe('FilterCollection', function (): void {
         expect(strlen($collection->get('status')->value))->toBe(100);
     });
 
+    it('limits scalar filter strings by character count', function (): void {
+        foreach (['ASCII' => 'a', 'Arabic' => 'م', 'accented Latin' => 'é', 'emoji' => '😀'] as $character) {
+            foreach ([2, 3, 4] as $length) {
+                $input = str_repeat($character, $length);
+                $expected = str_repeat($character, min($length, 3));
+                $collection = FilterCollection::make([Filter::make('status', $input)])->sanitizeValues(3);
+                $value = $collection->get('status')->value;
+
+                expect($value)->toBe($expected)
+                    ->and(mb_strlen($value))->toBe(min($length, 3));
+            }
+        }
+    });
+
     it('does not sanitize non-string values', function (): void {
         $filters = [Filter::make('count', 42)];
         $collection = FilterCollection::make($filters)->sanitizeValues(10);

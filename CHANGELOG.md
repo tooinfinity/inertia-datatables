@@ -2,6 +2,8 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
+- use multibyte-aware character counts in input sanitization length guards ([#175](https://github.com/tooinfinity/inertia-datatables/issues/175))
+
 - remove unused lastSentRef from useDataTable ([#183](https://github.com/tooinfinity/inertia-datatables/issues/183)) ([04f4719](https://github.com/tooinfinity/inertia-datatables/commit/04f471906b13b3560190a57343b2ec11c1e731dc))
 - remove unused onDataChange option ([#174](https://github.com/tooinfinity/inertia-datatables/issues/174)) ([31ce1b5](https://github.com/tooinfinity/inertia-datatables/commit/31ce1b51176b7359a9dc51a0f9f8748038196d68))
 - expose configured maximum sort columns to the frontend ([#176](https://github.com/tooinfinity/inertia-datatables/issues/176)) ([14f3799](https://github.com/tooinfinity/inertia-datatables/commit/14f3799a467ee740601faa176525e498c037e286))
