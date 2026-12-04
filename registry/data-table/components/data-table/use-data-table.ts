@@ -314,16 +314,6 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     const endpointSeedQueryRef = useRef<URLSearchParams | null>(null);
     const endpointBaseQueryRef = useRef<URLSearchParams | null>(null);
     const endpointUrlRef = useRef<string | null>(null);
-    // Track the last value sent to the server for each debounced field
-    const lastSentRef = useRef<{
-        search: string;
-        searches: Record<string, string>;
-        filters: Record<string, unknown>;
-    }>({
-        search: initialData.query.search,
-        searches: Object.fromEntries(initialData.query.searches.map((s) => [s.column, s.value])),
-        filters: Object.fromEntries(initialData.query.filters.map((f) => [f.column, f.value])),
-    });
     // Tracks the recovery context (page + endpoint) for which an
     // out-of-range recovery visit was already initiated, so repeated renders
     // (incl. StrictMode double-invoke) do not issue duplicate recovery visits.
@@ -817,29 +807,11 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 clearTimeout(debounceTimersRef.current[key]);
             }
             debounceTimersRef.current[key] = setTimeout(() => {
-                // Update last sent values when request is actually sent
-                if (key === 'search' && KEYS.search in params) {
-                    lastSentRef.current.search = String(params[KEYS.search] as string);
-                } else if (key.startsWith('searches.') && KEYS.searches in params) {
-                    const column = key.replace('searches.', '');
-                    const value = params[`${KEYS.searches}[${column}]`];
-                    lastSentRef.current.searches = {
-                        ...lastSentRef.current.searches,
-                        [column]: value === undefined ? '' : String(value as string),
-                    };
-                } else if (key.startsWith('filters.') && KEYS.filters in params) {
-                    const column = key.replace('filters.', '');
-                    const value = params[`${KEYS.filters}[${column}]`];
-                    lastSentRef.current.filters = {
-                        ...lastSentRef.current.filters,
-                        [column]: value,
-                    };
-                }
                 visitWithParams(params, { replace: true });
                 delete debounceTimersRef.current[key];
             }, debounceMs);
         },
-        [visitWithParams, debounceMs, KEYS.search, KEYS.searches, KEYS.filters]
+        [visitWithParams, debounceMs]
     );
 
     const handleSortChange = useCallback(
@@ -972,11 +944,6 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
                 };
             });
             setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-
-            delete lastSentRef.current.filters[column];
-            if (clearSearch) {
-                delete lastSentRef.current.searches[column];
-            }
 
             const params: Record<string, undefined | number> = {
                 [`${KEYS.filters}[${column}]`]: undefined,
@@ -1189,12 +1156,6 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             page: 1,
         }));
         setPagination((prev) => ({ ...prev, pageIndex: 0 }));
-
-        lastSentRef.current = {
-            search: '',
-            searches: {},
-            filters: {},
-        };
 
         const resetParams: Record<string, undefined | number> = {
             [KEYS.search]: undefined,
