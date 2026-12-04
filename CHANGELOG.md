@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
-- use multibyte-aware character counts in input sanitization length guards ([#175](https://github.com/tooinfinity/inertia-datatables/issues/175))
+- fix: count multibyte input lengths consistently ([#175](https://github.com/tooinfinity/inertia-datatables/issues/175)) ([487c904](https://github.com/tooinfinity/inertia-datatables/commit/487c904029b7be5614c4c62d1105c2d5b56e0209))
 
 - remove unused lastSentRef from useDataTable ([#183](https://github.com/tooinfinity/inertia-datatables/issues/183)) ([04f4719](https://github.com/tooinfinity/inertia-datatables/commit/04f471906b13b3560190a57343b2ec11c1e731dc))
 - remove unused onDataChange option ([#174](https://github.com/tooinfinity/inertia-datatables/issues/174)) ([31ce1b5](https://github.com/tooinfinity/inertia-datatables/commit/31ce1b51176b7359a9dc51a0f9f8748038196d68))
