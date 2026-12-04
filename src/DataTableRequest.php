@@ -110,7 +110,7 @@ final readonly class DataTableRequest implements JsonSerializable
     {
         $search = trim($search);
 
-        if (strlen($search) > $maxLength) {
+        if (mb_strlen($search) > $maxLength) {
             return mb_substr($search, 0, $maxLength);
         }
 

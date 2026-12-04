@@ -39,6 +39,23 @@ it('creates DataTableRequest from HTTP query parameters', function (): void {
     expect($dataTableRequest->filters->get('status')?->value)->toBe('active');
 });
 
+it('limits global search values by character count', function (): void {
+    $queryConfig = new QueryConfig(maxSearchLength: 3);
+
+    foreach (['ASCII' => 'a', 'Arabic' => 'م', 'accented Latin' => 'é', 'emoji' => '😀'] as $character) {
+        foreach ([2, 3, 4] as $length) {
+            $input = str_repeat($character, $length);
+            $expected = str_repeat($character, min($length, 3));
+            $request = Request::create('/test', 'GET', ['search' => $input]);
+
+            $search = DataTableRequest::fromRequest($request, $queryConfig)->search;
+
+            expect($search)->toBe($expected)
+                ->and(mb_strlen($search))->toBe(min($length, 3));
+        }
+    }
+});
+
 it('handles default values when query parameters are missing', function (): void {
     $request = Request::create('/test');
 

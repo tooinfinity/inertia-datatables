@@ -129,7 +129,7 @@ final readonly class SearchCollection implements Countable, IteratorAggregate, J
         foreach ($this->searches as $search) {
             $value = $search->value;
 
-            if (strlen($value) > $maxLength) {
+            if (mb_strlen($value) > $maxLength) {
                 $value = mb_substr($value, 0, $maxLength);
             }
 

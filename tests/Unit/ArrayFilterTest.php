@@ -98,6 +98,20 @@ describe('FilterCollection: Array filter handling', function (): void {
         expect($collection->get('status')->value[1])->toBe('short');
     });
 
+    it('limits array filter strings by character count', function (): void {
+        foreach (['ASCII' => 'a', 'Arabic' => 'م', 'accented Latin' => 'é', 'emoji' => '😀'] as $character) {
+            foreach ([2, 3, 4] as $length) {
+                $input = str_repeat($character, $length);
+                $expected = str_repeat($character, min($length, 3));
+                $filter = Filter::make('status', [$input]);
+                $value = FilterCollection::make([$filter])->sanitizeValues(3)->get('status')->value[0];
+
+                expect($value)->toBe($expected)
+                    ->and(mb_strlen($value))->toBe(min($length, 3));
+            }
+        }
+    });
+
     it('rejects non-scalar values in arrays', function (): void {
         // We can't easily test this via HTTP request, but we can test the sanitizeValue method directly
         // using reflection or by creating a FilterCollection with an array containing an object

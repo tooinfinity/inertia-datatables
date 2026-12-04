@@ -189,7 +189,7 @@ final readonly class FilterCollection implements Countable, IteratorAggregate, J
             foreach ($value as $item) {
                 if (is_scalar($item) || $item === null) {
                     $sanitizedItem = $item;
-                    if (is_string($sanitizedItem) && strlen($sanitizedItem) > $maxValueLength) {
+                    if (is_string($sanitizedItem) && mb_strlen($sanitizedItem) > $maxValueLength) {
                         $sanitizedItem = mb_substr($sanitizedItem, 0, $maxValueLength);
                     }
                     $sanitized[] = $sanitizedItem;
@@ -202,7 +202,7 @@ final readonly class FilterCollection implements Countable, IteratorAggregate, J
         }
 
         // Scalar value - truncate string if too long
-        if (is_string($value) && strlen($value) > $maxValueLength) {
+        if (is_string($value) && mb_strlen($value) > $maxValueLength) {
             return mb_substr($value, 0, $maxValueLength);
         }
 

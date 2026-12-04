@@ -121,6 +121,20 @@ describe('SearchCollection', function (): void {
         expect(strlen($collection->get('name')->value))->toBe(100);
     });
 
+    it('limits search strings by character count', function (): void {
+        foreach (['ASCII' => 'a', 'Arabic' => 'م', 'accented Latin' => 'é', 'emoji' => '😀'] as $character) {
+            foreach ([2, 3, 4] as $length) {
+                $input = str_repeat($character, $length);
+                $expected = str_repeat($character, min($length, 3));
+                $collection = SearchCollection::make([Search::make('name', $input)])->sanitizeValues(3);
+                $value = $collection->get('name')->value;
+
+                expect($value)->toBe($expected)
+                    ->and(mb_strlen($value))->toBe(min($length, 3));
+            }
+        }
+    });
+
     it('returns correct array representation', function (): void {
         $searches = [Search::make('name', 'john'), Search::make('email', 'example')];
         $collection = SearchCollection::make($searches);
