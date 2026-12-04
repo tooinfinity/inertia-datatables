@@ -85,7 +85,7 @@ final readonly class ColumnRegistry
     }
 
     /**
-     * The database expression a column is searched, sorted, and filtered with.
+     * The database column identifier used for built-in search, sorting, and filtering.
      */
     public function fieldExpression(Column $column): string
     {
@@ -95,7 +95,7 @@ final readonly class ColumnRegistry
     }
 
     /**
-     * The select expression that exposes the database expression of a column.
+     * The select clause that maps a database column identifier to a response key.
      */
     public function aliasedField(Column $column): string
     {
@@ -109,7 +109,7 @@ final readonly class ColumnRegistry
     }
 
     /**
-     * Select the database expression of every column that declares one.
+     * Select each configured database column identifier when applicable.
      *
      * @template TModel of \Illuminate\Database\Eloquent\Model
      *

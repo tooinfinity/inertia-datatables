@@ -95,7 +95,7 @@ describe('Column API: database fields', function (): void {
         expect($row->author_name)->toBe('Ada Lovelace');
     });
 
-    it('searches a joined column on its database expression', function (): void {
+    it('searches a joined column by its database identifier', function (): void {
         createPost('First post', 'Ada Lovelace');
         createPost('Second post', 'Grace Hopper');
 
@@ -112,7 +112,7 @@ describe('Column API: database fields', function (): void {
         expect($result->paginator->first()->title)->toBe('Second post');
     });
 
-    it('sorts a joined column on its database expression', function (): void {
+    it('sorts a joined column by its database identifier', function (): void {
         createPost('First post', 'Zoe Adams');
         createPost('Second post', 'Ada Lovelace');
 
@@ -164,6 +164,11 @@ describe('Column API: database fields', function (): void {
 
         expect($result->paginator->total())->toBe(1);
         expect($result->paginator->first()->title)->toBe('Second post');
+    });
+
+    it('requires a string database column identifier', function (): void {
+        expect(fn (): Column => Column::make('full_name')->field(DB::raw('CONCAT(first_name, last_name)')))
+            ->toThrow(TypeError::class);
     });
 
     it('preserves ordinary columns on aliased tables when a field is added', function (): void {

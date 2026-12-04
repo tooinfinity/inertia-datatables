@@ -145,10 +145,16 @@ final readonly class Column implements JsonSerializable
     }
 
     /**
-     * Use a different database expression than the response key.
+     * Map this response column to a database column identifier string.
      *
-     * The expression is used when searching, sorting and filtering the column and
-     * is selected for you, so the value is exposed under the column name.
+     * Qualified identifiers such as `users.name` and the supported
+     * `users.name as author_name` syntax are accepted. To expose the value under
+     * this column's response name, make the alias match the column name.
+     *
+     * The identifier is selected for the response and used by applicable
+     * built-in search, sorting and filtering operations. Arbitrary SQL
+     * expressions such as `CONCAT(...)` are not supported; use `searchUsing()`,
+     * `sortUsing()` or `filterUsing()` for custom query constraints.
      */
     public function field(string $field): self
     {
