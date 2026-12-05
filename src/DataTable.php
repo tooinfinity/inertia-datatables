@@ -11,6 +11,7 @@ use Illuminate\Support\Traits\Conditionable;
 use TooInfinity\InertiaDataTables\Exceptions\DuplicateColumnException;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
 use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
+use TooInfinity\InertiaDataTables\Processing\TableColumns;
 
 /**
  * @template TModel of Model
@@ -206,7 +207,12 @@ final readonly class DataTable
             : DataTableRequest::fromRequest(request(), queryKey: $this->queryKey);
 
         /** @var QueryProcessor<TModel> $processor */
-        $processor = new QueryProcessor($this->columns, $this->exposeAll, $this->responseKeys);
+        $processor = new QueryProcessor(
+            $this->columns,
+            $this->exposeAll,
+            $this->responseKeys,
+            tableColumns: app(TableColumns::class),
+        );
 
         return $processor->process($this->query, $request, $this->defaultSortColumn, $this->defaultSortDirection, $this->perPage);
     }
