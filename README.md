@@ -1062,7 +1062,9 @@ The built-in filter path interprets scalar (single-value) filter values as follo
 >
 > **Note:** In wildcard patterns, the other SQL `LIKE` metacharacters (`!`, `%`, `_`, and `\`) are escaped using `!` as the escape character.
 
-> **Note:** Built-in filtering treats the string values `"null"` / `"NULL"` and `"not_null"` / `"NOT_NULL"` as operators, so those strings cannot be matched literally. Any `*` triggers wildcard matching, so a literal asterisk cannot be searched through the built-in path. A `select` filter first validates values against `filterOptions`; reserved values do not bypass that validation, and listed reserved values still have their built-in meaning.
+> **Note:** The reserved-value and wildcard behavior applies only to scalar filters: `"null"` / `"NULL"` and `"not_null"` / `"NOT_NULL"` are operators, and `*` triggers wildcard matching, so these values cannot be matched literally through scalar built-in filtering. Array filters use `whereIn`, so members such as `"null"`, `"NULL"`, `"not_null"`, `"NOT_NULL"`, and `"*"` can be matched as literal values.
+>
+> **Note:** Scalar `select` values are validated against configured `filterOptions` before special handling; a listed sentinel still has its built-in meaning. `select` arrays with configured options validate each member against them before `whereIn` filtering.
 >
 > **Note:** Boolean values (`true`, `false`, `1`, `0`) are only coerced to booleans for columns that opt in with `->filterType('boolean')`. On every other filterable column they are treated as ordinary literal string values, so a string column can match the exact values `0`, `1`, `true` and `false`.
 
