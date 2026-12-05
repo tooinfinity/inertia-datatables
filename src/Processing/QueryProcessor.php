@@ -77,6 +77,8 @@ final readonly class QueryProcessor
         string $defaultSortDirection = 'desc',
         ?int $perPageOverride = null,
     ): DataTableResult {
+        $query = clone $query;
+
         $this->registry->validateRequest($request);
 
         $this->registry->applyColumnFields($query);

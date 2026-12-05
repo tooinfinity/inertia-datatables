@@ -128,9 +128,14 @@ it('preserves a supplied SortApplier', function (): void {
         relations: $relations,
         sortApplier: $sortApplier,
     );
-    $query = DB::table('users');
+    DB::table('users')->insert([
+        ['team_id' => 3, 'name' => 'Alpha'],
+        ['team_id' => 1, 'name' => 'Bravo'],
+        ['team_id' => 2, 'name' => 'Charlie'],
+    ]);
 
-    $processor->process($query, new DataTableRequest(
+    $query = DB::table('users');
+    $result = $processor->process($query, new DataTableRequest(
         page: 1,
         perPage: 25,
         search: '',
@@ -139,7 +144,6 @@ it('preserves a supplied SortApplier', function (): void {
         filters: new FilterCollection,
     ));
 
-    expect($query->orders)->toHaveCount(1)
-        ->and($query->orders[0]['column'])->toBe('team_id')
-        ->and($query->orders[0]['direction'])->toBe('asc');
+    expect($query->orders)->toBeNull()
+        ->and(array_column($result->paginator->items(), 'name'))->toBe(['Bravo', 'Charlie', 'Alpha']);
 });

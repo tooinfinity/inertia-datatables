@@ -39,6 +39,114 @@ afterEach(function (): void {
     Schema::dropIfExists('users');
 });
 
+describe('Integration: Isolated DataTable processing', function (): void {
+    it('does not retain filters across repeated handle calls', function (): void {
+        createUser(['name' => 'Active User', 'status' => 'active']);
+        createUser(['name' => 'Inactive User', 'status' => 'inactive']);
+
+        $table = DataTable::query(User::query())
+            ->columns([Column::make('name'), Column::make('status')->filterable()]);
+
+        $activeRequest = new DataTableRequest(
+            1,
+            25,
+            '',
+            new TooInfinity\InertiaDataTables\Sorting\SortCollection,
+            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
+            new TooInfinity\InertiaDataTables\Filtering\FilterCollection([TooInfinity\InertiaDataTables\Filtering\Filter::make('status', 'active')]),
+        );
+        $inactiveRequest = new DataTableRequest(
+            1,
+            25,
+            '',
+            new TooInfinity\InertiaDataTables\Sorting\SortCollection,
+            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
+            new TooInfinity\InertiaDataTables\Filtering\FilterCollection([TooInfinity\InertiaDataTables\Filtering\Filter::make('status', 'inactive')]),
+        );
+
+        $activeResult = $table->handle($activeRequest);
+        $inactiveResult = $table->handle($inactiveRequest);
+
+        expect($activeResult->paginator->total())->toBe(1)
+            ->and($activeResult->paginator->first()->status)->toBe('active')
+            ->and($inactiveResult->paginator->total())->toBe(1)
+            ->and($inactiveResult->paginator->first()->status)->toBe('inactive');
+    });
+
+    it('does not retain sorting across repeated handle calls', function (): void {
+        createUser(['name' => 'Alpha']);
+        createUser(['name' => 'Bravo']);
+        createUser(['name' => 'Charlie']);
+
+        $table = DataTable::query(User::query())
+            ->columns([Column::make('name')->sortable()]);
+
+        $descendingRequest = new DataTableRequest(
+            1,
+            25,
+            '',
+            new TooInfinity\InertiaDataTables\Sorting\SortCollection([TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'desc')]),
+            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
+            new TooInfinity\InertiaDataTables\Filtering\FilterCollection,
+        );
+        $ascendingRequest = new DataTableRequest(
+            1,
+            25,
+            '',
+            new TooInfinity\InertiaDataTables\Sorting\SortCollection([TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'asc')]),
+            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
+            new TooInfinity\InertiaDataTables\Filtering\FilterCollection,
+        );
+
+        $descendingResult = $table->handle($descendingRequest);
+        $ascendingResult = $table->handle($ascendingRequest);
+        $names = fn ($result): array => array_map(
+            fn (User $user): string => $user->name,
+            $result->paginator->items(),
+        );
+
+        expect($names($descendingResult))->toBe(['Charlie', 'Bravo', 'Alpha'])
+            ->and($names($ascendingResult))->toBe(['Alpha', 'Bravo', 'Charlie']);
+    });
+
+    it('isolates DataTables that share a base builder', function (): void {
+        createUser(['name' => 'Alpha Active', 'status' => 'active']);
+        createUser(['name' => 'Charlie Active', 'status' => 'active']);
+        createUser(['name' => 'Bravo Inactive', 'status' => 'inactive']);
+        createUser(['name' => 'Delta Inactive', 'status' => 'inactive']);
+
+        $baseQuery = User::query();
+        $columns = [Column::make('name')->sortable(), Column::make('status')->filterable()];
+        $activeDescending = DataTable::query($baseQuery)->columns($columns);
+        $inactiveAscending = DataTable::query($baseQuery)->columns($columns);
+
+        $activeRequest = new DataTableRequest(
+            1,
+            25,
+            '',
+            new TooInfinity\InertiaDataTables\Sorting\SortCollection([TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'desc')]),
+            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
+            new TooInfinity\InertiaDataTables\Filtering\FilterCollection([TooInfinity\InertiaDataTables\Filtering\Filter::make('status', 'active')]),
+        );
+        $inactiveRequest = new DataTableRequest(
+            1,
+            25,
+            '',
+            new TooInfinity\InertiaDataTables\Sorting\SortCollection([TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'asc')]),
+            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
+            new TooInfinity\InertiaDataTables\Filtering\FilterCollection([TooInfinity\InertiaDataTables\Filtering\Filter::make('status', 'inactive')]),
+        );
+
+        $activeResult = $activeDescending->handle($activeRequest);
+        $inactiveResult = $inactiveAscending->handle($inactiveRequest);
+
+        expect($activeResult->paginator->total())->toBe(2)
+            ->and($activeResult->paginator->first()->name)->toBe('Charlie Active')
+            ->and($inactiveResult->paginator->total())->toBe(2)
+            ->and($inactiveResult->paginator->first()->name)->toBe('Bravo Inactive');
+    });
+});
+
 describe('Integration: Eloquent Scopes', function (): void {
     it('works with global scope', function (): void {
         // Add a global scope to User model for testing
