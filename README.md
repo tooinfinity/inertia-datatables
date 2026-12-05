@@ -249,15 +249,20 @@ Column::make('email')
 
 ### Relation, Aliased and Computed Columns
 
-A column name is both the response key and the database column. When they differ,
-declare the database expression with `->field()`, read the value from a relationship
-with `->relation()` or compute the value with `->value()`.
+A column name is both the response key and the database column identifier. When
+they differ, map a database column with `->field()`, read the value from a
+relationship with `->relation()` or compute the value with `->value()`.
 
-#### `->field()` — a different database expression
+#### `->field()` — map a database column
 
-`->field()` keeps the response key separate from the database expression. The
-expression is used to search, sort and filter the column and is selected for you,
-so the value is exposed under the column name:
+`->field()` maps a database column identifier string to the response key.
+Qualified identifiers such as `users.name` are supported. You can also use
+`users.name as author_name`, with the alias matching the response key. These
+are column identifiers, not arbitrary SQL expressions: `CONCAT(...)` and
+similar expressions are not supported by `->field()`.
+
+The field is selected for the response and used for built-in search, sorting and
+filtering where applicable:
 
 ```php
 $posts = DataTable::query(
@@ -308,9 +313,11 @@ $posts = DataTable::query(Post::query())
     ->handle();
 ```
 
-The computed value is added to the response under the column name. The computed
-value is not part of the query, so searching and sorting a computed column needs
-a custom callback.
+The computed value is added to the response under the column name. It is
+computed from the row, not by the database, so `value()` alone does not provide
+database-level searching, sorting or filtering. Use the corresponding
+`searchUsing()`, `sortUsing()` or `filterUsing()` callback when that query
+behavior is needed.
 
 #### Custom search, sort and filter callbacks
 

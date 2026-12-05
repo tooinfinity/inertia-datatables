@@ -136,7 +136,7 @@ final readonly class RelationResolver
             $relationColumn ??= $column;
         }
 
-        if ($relations === [] || $relationColumn === null) {
+        if ($relationColumn === null) {
             return;
         }
 
