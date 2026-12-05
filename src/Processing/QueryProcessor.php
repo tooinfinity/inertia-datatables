@@ -49,6 +49,7 @@ final readonly class QueryProcessor
         ?SearchApplier $searchApplier = null,
         ?SortApplier $sortApplier = null,
         ?ValueComputer $valueComputer = null,
+        ?TableColumns $tableColumns = null,
     ) {
         $this->registry = $registry ?? new ColumnRegistry($this->columns, $this->responseKeys);
         $this->relations = $relations ?? new RelationResolver;
@@ -56,9 +57,7 @@ final readonly class QueryProcessor
         $this->filterApplier = $filterApplier ?? new FilterApplier($this->registry, $this->relations, $this->searchApplier);
 
         if (! $sortApplier instanceof SortApplier) {
-            /** @var TableColumns $tableColumns */
-            $tableColumns = app(TableColumns::class);
-            $stableOrdering = new StableOrdering(new Projection, $tableColumns);
+            $stableOrdering = new StableOrdering(new Projection, $tableColumns ?? new TableColumns);
             $this->sortApplier = new SortApplier($this->registry, $this->relations, $stableOrdering);
         } else {
             $this->sortApplier = $sortApplier;

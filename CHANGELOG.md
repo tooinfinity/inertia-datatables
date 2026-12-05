@@ -2,6 +2,8 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
+- refactor: inject TableColumns into QueryProcessor ([#178](https://github.com/tooinfinity/inertia-datatables/issues/178)) ([94b990f](https://github.com/tooinfinity/inertia-datatables/commit/94b990fdd2af4ad94e955f3edd27bbdad4481799))
+
 - fix: count multibyte input lengths consistently ([#175](https://github.com/tooinfinity/inertia-datatables/issues/175)) ([487c904](https://github.com/tooinfinity/inertia-datatables/commit/487c904029b7be5614c4c62d1105c2d5b56e0209))
 
 - remove unused lastSentRef from useDataTable ([#183](https://github.com/tooinfinity/inertia-datatables/issues/183)) ([04f4719](https://github.com/tooinfinity/inertia-datatables/commit/04f471906b13b3560190a57343b2ec11c1e731dc))
