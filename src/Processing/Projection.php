@@ -265,7 +265,13 @@ final readonly class Projection
      */
     public function includesKey(QueryBuilder $queryBuilder, string $keyName, string $qualifier): bool
     {
-        return array_any($this->items($queryBuilder), fn (array $item): bool => $this->matchesKey($item['source'], $keyName, $qualifier));
+        foreach ($this->items($queryBuilder) as $item) {
+            if ($this->matchesKey($item['source'], $keyName, $qualifier)) {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /**
@@ -288,7 +294,13 @@ final readonly class Projection
             return false;
         }
 
-        return array_all($items, fn (array $item): bool => $this->isAggregateExpression($item['source']));
+        foreach ($items as $item) {
+            if (! $this->isAggregateExpression($item['source'])) {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     /**

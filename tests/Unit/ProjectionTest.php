@@ -48,6 +48,25 @@ describe('Projection', function (): void {
         expect($projection->matchesKey('name', 'id', 'users'))->toBeFalse();
     });
 
+    it('checks Query Builder projections for selected row keys', function () use ($projection): void {
+        expect($projection->includesKey(DB::table('users')->select('id'), 'id', 'users'))->toBeTrue();
+        expect($projection->includesKey(DB::table('users')->select('name'), 'id', 'users'))->toBeFalse();
+        expect($projection->includesKey(DB::table('users')->select([]), 'id', 'users'))->toBeFalse();
+    });
+
+    it('identifies aggregate-only Query Builder projections', function () use ($projection): void {
+        expect($projection->isAggregateOnly(DB::table('users')->selectRaw('count(*) as total')))->toBeTrue();
+        expect($projection->isAggregateOnly(DB::table('users')->selectRaw('count(*) as total, id')))->toBeFalse();
+        expect($projection->isAggregateOnly(DB::table('users')->select([])))->toBeFalse();
+    });
+
+    it('does not call PHP 8.4-only array helpers in production projection logic', function (): void {
+        $source = file_get_contents(dirname(__DIR__, 2).'/src/Processing/Projection.php');
+
+        expect($source)->toBeString();
+        expect($source)->not->toMatch('/\\barray_(?:any|all)\\s*\\(/');
+    });
+
     it('matches grouping columns across qualifiers', function () use ($projection): void {
         expect($projection->matchesGroup('status', 'status', 'users'))->toBeTrue();
         expect($projection->matchesGroup('users.status', 'status', 'users'))->toBeTrue();
