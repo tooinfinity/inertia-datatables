@@ -2,6 +2,8 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
+- docs: document reserved filter-value sentinels ([#177](https://github.com/tooinfinity/inertia-datatables/issues/177)) ([7a4f252](https://github.com/tooinfinity/inertia-datatables/commit/7a4f252682b13e2f4f8098ee1d54d8b9dfeb0165))
+
 - refactor: inject TableColumns into QueryProcessor ([#178](https://github.com/tooinfinity/inertia-datatables/issues/178)) ([94b990f](https://github.com/tooinfinity/inertia-datatables/commit/94b990fdd2af4ad94e955f3edd27bbdad4481799))
 
 - fix: count multibyte input lengths consistently ([#175](https://github.com/tooinfinity/inertia-datatables/issues/175)) ([487c904](https://github.com/tooinfinity/inertia-datatables/commit/487c904029b7be5614c4c62d1105c2d5b56e0209))

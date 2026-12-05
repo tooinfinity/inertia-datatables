@@ -469,6 +469,47 @@ describe('Security: Filter Semantics (null, not_null, *)', function (): void {
         expect($response->json('data.0.name'))->toBe('John');
     });
 
+    it('validates reserved values against select filter options first', function (string $value): void {
+        makeTestRoute('/security-select-reserved-filter', [
+            Column::make('name')->sortable(),
+            Column::make('status')->filterable()->filterType('select')->filterOptions([
+                ['value' => 'active', 'label' => 'Active'],
+                ['value' => 'inactive', 'label' => 'Inactive'],
+            ]),
+        ]);
+
+        createUser(['name' => 'John', 'status' => 'active']);
+
+        $response = $this->get('/security-select-reserved-filter?filters[status]='.urlencode($value));
+
+        $response->assertStatus(422);
+    })->with([
+        'null' => ['null'],
+        'NULL' => ['NULL'],
+        'not_null' => ['not_null'],
+        'NOT_NULL' => ['NOT_NULL'],
+        'wildcard' => ['*'],
+    ]);
+
+    it('applies a listed reserved select value with its built-in meaning', function (): void {
+        makeTestRoute('/security-select-listed-null-filter', [
+            Column::make('name')->sortable(),
+            Column::make('status')->filterable()->filterType('select')->filterOptions([
+                ['value' => 'null', 'label' => 'Null'],
+                ['value' => 'active', 'label' => 'Active'],
+            ]),
+        ]);
+
+        createUser(['name' => 'Jane', 'status' => null]);
+        createUser(['name' => 'John', 'status' => 'null']);
+
+        $response = $this->get('/security-select-listed-null-filter?filters[status]=null');
+
+        $response->assertOk();
+        expect($response->json('meta.total'))->toBe(1);
+        expect($response->json('data.0.name'))->toBe('Jane');
+    });
+
     it('uses wildcard * for LIKE queries', function (): void {
         makeTestRoute('/security-filter-wildcard', [
             Column::make('name')->sortable(),
@@ -557,8 +598,7 @@ describe('Security: Filter Semantics (null, not_null, *)', function (): void {
             Column::make('is_admin')->filterable()->filterType('boolean'),
         ]);
 
-        // Boolean string values ("true"/"false"/"1"/"0") are automatically
-        // converted to boolean for any filterable column.
+        // Boolean strings are converted when the column opts in with filterType('boolean').
         createUser(['name' => 'John', 'is_admin' => true]);
         createUser(['name' => 'Jane', 'is_admin' => false]);
 
