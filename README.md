@@ -1047,20 +1047,32 @@ The package implements strict allow-lists for both requests and response data:
 
 #### Filter Value Semantics
 
-| Value | Behavior |
-|-------|----------|
-| `"null"` / `"NULL"` | `WHERE column IS NULL` |
-| `"not_null"` / `"NOT_NULL"` | `WHERE column IS NOT NULL` |
-| `"*value"` | `LIKE '%value'` (wildcard prefix) |
-| `"value*"` | `LIKE 'value%'` (wildcard suffix) |
-| `"*value*"` | `LIKE '%value%'` (wildcard both sides) |
-| `"true"` / `"false"` / `"1"` / `"0"` | Boolean exact match when the column opts in with `->filterType('boolean')` |
-| Other strings | Exact match `WHERE column = value` |
-| Array (e.g., `filters[status][]=a&filters[status][]=b`) | `WHERE column IN (a, b)` — multi-value filter, supported for all filterable columns; for `select` type, values are validated against `filter_options` |
+The built-in filter path interprets filter values as follows:
+
+| Filter value | Behavior |
+|--------------|----------|
+| `null` / `NULL` | Matches database `NULL` values (`WHERE column IS NULL`). |
+| `not_null` / `NOT_NULL` | Matches non-`NULL` values (`WHERE column IS NOT NULL`). |
+| Any string containing `*` | Uses `*` as a wildcard in a SQL `LIKE` pattern. |
+| `true` / `false` / `1` / `0` | Boolean exact match when the column opts in with `->filterType('boolean')`. |
+| Other strings | Exact match `WHERE column = value`. |
+| Array (e.g., `filters[status][]=a&filters[status][]=b`) | `WHERE column IN (a, b)` — multi-value filter, supported for all filterable columns; for `select` type, values are validated against `filter_options`. |
 
 > **Note:** Array filters are limited by `max_filter_values` config (default: 20). Nested arrays are rejected. String values within arrays are truncated to `max_filter_value_length`.
 >
-> **Note:** Boolean values (`"true"`, `"false"`, `"1"`, `"0"`) are only coerced to boolean for columns that opt in with `->filterType('boolean')`. On every other filterable column they are treated as ordinary literal string values, so a string column can match the exact values `"0"`, `"1"`, `"true"` and `"false"`.
+> **Note:** In wildcard patterns, the other SQL `LIKE` metacharacters (`!`, `%`, `_`, and `\`) are escaped using `!` as the escape character.
+
+> **Note:** Built-in filtering treats the string values `"null"` / `"NULL"` and `"not_null"` / `"NOT_NULL"` as operators, so those strings cannot be matched literally. Any `*` triggers wildcard matching, so a literal asterisk cannot be searched through the built-in path. A `select` filter first validates values against `filterOptions`; reserved values do not bypass that validation, and listed reserved values still have their built-in meaning.
+>
+> **Note:** Boolean values (`true`, `false`, `1`, `0`) are only coerced to booleans for columns that opt in with `->filterType('boolean')`. On every other filterable column they are treated as ordinary literal string values, so a string column can match the exact values `0`, `1`, `true` and `false`.
+
+To match a reserved string or a literal asterisk instead, use `filterUsing()` to replace the built-in filtering for that column. The callback receives the query builder and filter value; this example applies an exact match:
+
+```php
+Column::make('status')
+    ->filterable()
+    ->filterUsing(fn (Builder $query, mixed $value): Builder => $query->where('status', $value));
+```
 
 ### Response Structure (Server → Client)
 
