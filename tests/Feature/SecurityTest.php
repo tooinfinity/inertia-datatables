@@ -491,6 +491,25 @@ describe('Security: Filter Semantics (null, not_null, *)', function (): void {
         'wildcard' => ['*'],
     ]);
 
+    it('applies a listed reserved select value with its built-in meaning', function (): void {
+        makeTestRoute('/security-select-listed-null-filter', [
+            Column::make('name')->sortable(),
+            Column::make('status')->filterable()->filterType('select')->filterOptions([
+                ['value' => 'null', 'label' => 'Null'],
+                ['value' => 'active', 'label' => 'Active'],
+            ]),
+        ]);
+
+        createUser(['name' => 'Jane', 'status' => null]);
+        createUser(['name' => 'John', 'status' => 'null']);
+
+        $response = $this->get('/security-select-listed-null-filter?filters[status]=null');
+
+        $response->assertOk();
+        expect($response->json('meta.total'))->toBe(1);
+        expect($response->json('data.0.name'))->toBe('Jane');
+    });
+
     it('uses wildcard * for LIKE queries', function (): void {
         makeTestRoute('/security-filter-wildcard', [
             Column::make('name')->sortable(),

@@ -1047,7 +1047,7 @@ The package implements strict allow-lists for both requests and response data:
 
 #### Filter Value Semantics
 
-The built-in filter path interprets filter values as follows:
+The built-in filter path interprets scalar (single-value) filter values as follows:
 
 | Filter value | Behavior |
 |--------------|----------|
@@ -1066,12 +1066,17 @@ The built-in filter path interprets filter values as follows:
 >
 > **Note:** Boolean values (`true`, `false`, `1`, `0`) are only coerced to booleans for columns that opt in with `->filterType('boolean')`. On every other filterable column they are treated as ordinary literal string values, so a string column can match the exact values `0`, `1`, `true` and `false`.
 
-To match a reserved string or a literal asterisk instead, use `filterUsing()` to replace the built-in filtering for that column. The callback receives the query builder and filter value; this example applies an exact match:
+To match a reserved string or a literal asterisk instead, use `filterUsing()` to replace the built-in filtering for that column. The callback receives the query builder and filter value; this example applies an exact match for either Eloquent or Query Builder:
 
 ```php
+use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Query\Builder as QueryBuilder;
+
 Column::make('status')
     ->filterable()
-    ->filterUsing(fn (Builder $query, mixed $value): Builder => $query->where('status', $value));
+    ->filterUsing(function (EloquentBuilder|QueryBuilder $query, mixed $value): EloquentBuilder|QueryBuilder {
+        return $query->where('status', $value);
+    });
 ```
 
 ### Response Structure (Server → Client)
