@@ -66,7 +66,7 @@ it('uses the container-managed TableColumns instance in DataTable handle', funct
     $query = DB::table('dependency_injection_users')
         ->join('teams', 'dependency_injection_users.team_id', '=', 'teams.id')
         ->select('dependency_injection_users.name')
-        ->orderBy('users.name');
+        ->orderBy('dependency_injection_users.name');
 
     DataTable::query($query)
         ->columns([Column::make('name')->sortable()])
