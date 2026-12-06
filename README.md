@@ -336,7 +336,7 @@ Column::make('title_length')
     ->value(fn (Post $post): int => strlen($post->title));
 ```
 
-The example uses `LIKE`, which is generally case-insensitive for ASCII with SQLite's default behavior and common case-insensitive MySQL collations. Actual behavior depends on the database configuration and collation. PostgreSQL's `LIKE` is case-sensitive; use `ILIKE` when case-insensitive matching is required. The package's built-in search selects `ILIKE` on PostgreSQL via `likeOperator()`, so a custom callback that must match that behavior should choose `LIKE` or `ILIKE` based on the underlying connection (for example, by inspecting `$query->getConnection()`).
+The example uses `LIKE`, whose case sensitivity depends on the driver and configuration. SQLite's default `LIKE` is case-insensitive for ASCII but does not provide equivalent case-insensitive matching for all Unicode characters. Common case-insensitive MySQL collations make `LIKE` case-insensitive, but the column's collation determines its behavior. PostgreSQL's `LIKE` is case-sensitive; use `ILIKE` when case-insensitive matching is required. The package's built-in search selects `ILIKE` on PostgreSQL via `likeOperator()`, so a custom callback that must match that behavior should choose `LIKE` or `ILIKE` based on the underlying connection (for example, by inspecting `$query->getConnection()`).
 
 ##### Escaping contract for `->searchUsing()`
 
@@ -1207,7 +1207,7 @@ public function index()
 | MySQL 8 | ✅ Supported |
 | PostgreSQL 16 | ✅ Supported |
 
-The package generates portable SQL, so search, filtering and sorting behave identically on every driver. In particular, global and column searches are case-insensitive everywhere, including PostgreSQL, where `LIKE` alone would be case-sensitive.
+The package uses portable SQL constructs where possible, but search, filtering and sorting behavior is not necessarily identical across database drivers. Built-in global and column search use `ILIKE` on PostgreSQL and `LIKE` on SQLite and MySQL. The case sensitivity of `LIKE` depends on the database and its configuration; in MySQL, the column's collation affects it. SQLite's default `LIKE` is case-insensitive for ASCII but has limitations for Unicode characters. Identical case-insensitive matching across supported drivers, collations and Unicode characters is not guaranteed.
 
 ## Testing
 
