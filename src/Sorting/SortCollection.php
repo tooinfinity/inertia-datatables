@@ -15,11 +15,31 @@ use JsonSerializable;
 final readonly class SortCollection implements Countable, IteratorAggregate, JsonSerializable
 {
     /**
+     * @var array<int, Sort>
+     */
+    public array $sorts;
+
+    /**
      * @param  array<int, Sort>  $sorts
      */
-    public function __construct(
-        public array $sorts = [],
-    ) {}
+    public function __construct(array $sorts = [])
+    {
+        $normalized = [];
+        $positions = [];
+
+        foreach ($sorts as $sort) {
+            if (array_key_exists($sort->column, $positions)) {
+                $normalized[$positions[$sort->column]] = $sort;
+
+                continue;
+            }
+
+            $positions[$sort->column] = count($normalized);
+            $normalized[] = $sort;
+        }
+
+        $this->sorts = $normalized;
+    }
 
     /**
      * @param  array<int, Sort>  $sorts

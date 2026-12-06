@@ -1227,20 +1227,39 @@ describe('Security: Edge Cases', function (): void {
         $response->assertOk();
     });
 
-    it('handles multiple sort parameters (last wins for duplicates)', function (): void {
+    it('uses the last direction for duplicate sort columns', function (): void {
         makeTestRoute('/security-duplicate-sorts', [
             Column::make('name')->sortable(),
             Column::make('email')->sortable(),
         ]);
 
-        createUser(['name' => 'John', 'email' => 'john@example.com']);
-        createUser(['name' => 'Jane', 'email' => 'jane@example.com']);
+        createUser(['name' => 'Alpha', 'email' => 'z@example.com']);
+        createUser(['name' => 'Bravo', 'email' => 'a@example.com']);
+        createUser(['name' => 'Bravo', 'email' => 'y@example.com']);
+        createUser(['name' => 'Charlie', 'email' => 'm@example.com']);
 
-        $response = $this->get('/security-duplicate-sorts?sort=name,-name');
+        $descending = $this->get('/security-duplicate-sorts?sort=name,-name')->assertOk();
+        expect(collect($descending->json('data'))->pluck('name')->all())->toBe(['Charlie', 'Bravo', 'Bravo', 'Alpha'])
+            ->and($descending->json('query.sort'))->toBe([
+                ['column' => 'name', 'direction' => 'desc'],
+            ]);
 
-        $response->assertOk();
-        // Both sorts applied, second overrides first for same column
-        expect($response->json('query.sort'))->toHaveCount(2);
+        $ascending = $this->get('/security-duplicate-sorts?sort=-name,name')->assertOk();
+        expect(collect($ascending->json('data'))->pluck('name')->all())->toBe(['Alpha', 'Bravo', 'Bravo', 'Charlie'])
+            ->and($ascending->json('query.sort'))->toBe([
+                ['column' => 'name', 'direction' => 'asc'],
+            ]);
+
+        $multiSort = $this->get('/security-duplicate-sorts?sort=name,-email,-name')->assertOk();
+        expect(collect($multiSort->json('data'))->pluck('email')->all())->toBe([
+            'm@example.com',
+            'y@example.com',
+            'a@example.com',
+            'z@example.com',
+        ])->and($multiSort->json('query.sort'))->toBe([
+            ['column' => 'name', 'direction' => 'desc'],
+            ['column' => 'email', 'direction' => 'desc'],
+        ]);
     });
 
     it('handles malformed filter input (non-array)', function (): void {
