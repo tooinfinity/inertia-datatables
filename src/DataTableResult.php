@@ -98,7 +98,9 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
         $data = [];
 
         foreach ($items as $index => $item) {
-            $row = $this->exposeAll ? $item : $this->projectRow($item, $responseColumns);
+            $row = $this->exposeAll
+                ? $this->exposeAllRow($item)
+                : $this->projectRow($item, $responseColumns);
 
             $computed = $this->computedValues[$index] ?? [];
 
@@ -110,6 +112,22 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
         }
 
         return $data;
+    }
+
+    /**
+     * @param  T  $row
+     * @return T
+     */
+    private function exposeAllRow(object $row): object
+    {
+        if (! $row instanceof Model) {
+            return $row;
+        }
+
+        $exposed = clone $row;
+        $exposed->unsetRelations();
+
+        return $exposed;
     }
 
     /**
