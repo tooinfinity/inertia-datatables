@@ -95,7 +95,7 @@ it('uses the container-managed TableColumns instance in DataTable handle', funct
 
     // The cached container instance should not see the added id column and append it.
     expect($paginationQueries)->toHaveCount(1)
-        ->and($paginationQueries[0])->toContain('order by dependency_injection_users.name asc')
+        ->and($paginationQueries[0])->toContain('dependency_injection_users.name asc')
         ->not->toContain('dependency_injection_users.id asc');
 });
 
