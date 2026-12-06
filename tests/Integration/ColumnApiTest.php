@@ -16,6 +16,7 @@ use TooInfinity\InertiaDataTables\Searching\SearchCollection;
 use TooInfinity\InertiaDataTables\Sorting\Sort;
 use TooInfinity\InertiaDataTables\Sorting\SortCollection;
 use Workbench\App\Models\Post;
+use Workbench\App\Models\User;
 
 beforeEach(function (): void {
     Schema::create('users', function ($table): void {
@@ -227,7 +228,7 @@ describe('Column API: relationships', function (): void {
         expect($row->author_name)->toBe('Ada Lovelace');
     });
 
-    it('does not expose the loaded relationship in the response', function (): void {
+    it('does not expose the loaded relationship in the default response', function (): void {
         createPost('First post', 'Ada Lovelace');
 
         $result = DataTable::query(Post::query())
@@ -237,9 +238,105 @@ describe('Column API: relationships', function (): void {
             ])
             ->handle(datatableRequest());
 
-        $row = $result->toArray()['data'][0];
+        $row = json_decode(json_encode($result), true)['data'][0];
 
-        expect($row)->not->toHaveProperty('user');
+        expect($row)->toHaveKey('author_name', 'Ada Lovelace')
+            ->and($row)->not->toHaveKey('user')
+            ->and($row)->not->toHaveKey('email');
+    });
+
+    it('exposes base attributes and flattened relationship columns with exposeAll', function (): void {
+        $user = createUser(['name' => 'Ada Lovelace']);
+        $user->posts()->create([
+            'title' => 'First post',
+            'body' => 'Post body',
+        ]);
+
+        $result = DataTable::query(Post::query())
+            ->columns([
+                Column::make('title'),
+                Column::make('author_name')->relation('user', 'name'),
+            ])
+            ->exposeAll()
+            ->handle(datatableRequest());
+
+        $row = json_decode(json_encode($result), true)['data'][0];
+
+        expect($row)->toHaveKeys(['id', 'user_id', 'title', 'body', 'status', 'author_name'])
+            ->and($row['author_name'])->toBe('Ada Lovelace')
+            ->and($row)->not->toHaveKey('user')
+            ->and($result->paginator->first()->relationLoaded('user'))->toBeTrue();
+    });
+
+    it('does not expose undeclared attributes from eager-loaded relationships with exposeAll', function (): void {
+        $user = createUser([
+            'name' => 'Ada Lovelace',
+            'email' => 'related-secret@example.com',
+        ]);
+        $user->posts()->create([
+            'title' => 'First post',
+            'body' => 'Post body',
+        ]);
+
+        $result = DataTable::query(Post::query())
+            ->columns([
+                Column::make('title'),
+                Column::make('author_name')->relation('user', 'name'),
+            ])
+            ->exposeAll()
+            ->handle(datatableRequest());
+
+        $serialized = json_encode($result);
+        $row = json_decode($serialized, true)['data'][0];
+
+        expect($row)->toHaveKey('author_name', 'Ada Lovelace')
+            ->and($row)->not->toHaveKey('user')
+            ->and($serialized)->not->toContain('related-secret@example.com');
+    });
+
+    it('keeps appended accessors that read eager-loaded relationships working with exposeAll', function (): void {
+        createPost('First post', 'Ada Lovelace');
+        createPost('Second post', 'Grace Hopper');
+
+        $model = new class extends Illuminate\Database\Eloquent\Model
+        {
+            protected $appends = ['author_label'];
+
+            protected $table = 'posts';
+
+            public function user(): Illuminate\Database\Eloquent\Relations\BelongsTo
+            {
+                return $this->belongsTo(User::class);
+            }
+
+            public function getAuthorLabelAttribute(): string
+            {
+                return $this->user->name;
+            }
+        };
+
+        $previous = Illuminate\Database\Eloquent\Model::preventsLazyLoading();
+        Illuminate\Database\Eloquent\Model::preventLazyLoading();
+
+        try {
+            $result = DataTable::query($model::query())
+                ->columns([
+                    Column::make('title'),
+                    Column::make('author_name')->relation('user', 'name'),
+                ])
+                ->exposeAll()
+                ->handle(datatableRequest());
+
+            $serialized = json_encode($result);
+        } finally {
+            Illuminate\Database\Eloquent\Model::preventLazyLoading($previous);
+        }
+
+        $row = json_decode($serialized, true)['data'][0];
+
+        expect($row)->toHaveKey('author_label', 'Ada Lovelace')
+            ->and($row)->toHaveKey('author_name', 'Ada Lovelace')
+            ->and($row)->not->toHaveKey('user');
     });
 
     it('searches a relation column with whereHas', function (): void {

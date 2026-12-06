@@ -2,6 +2,8 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
+- fix: strip eager-loaded relations from exposeAll ([#213](https://github.com/tooinfinity/inertia-datatables/issues/213)) ([45470be](https://github.com/tooinfinity/inertia-datatables/commit/45470be011eccaaf59e1e28c419fbf0cefd66df4))
+
 - docs: clarify cross-driver search behavior ([#204](https://github.com/tooinfinity/inertia-datatables/issues/204)) ([d946508](https://github.com/tooinfinity/inertia-datatables/commit/d946508d01773531ee7c9b2c596ee6557acc93f5))
 
 - fix: isolate DataTable query state ([#206](https://github.com/tooinfinity/inertia-datatables/issues/206)) ([242cf66](https://github.com/tooinfinity/inertia-datatables/commit/242cf66f2bf2b53857cc7832a0bc6f8c82e89e5d))
