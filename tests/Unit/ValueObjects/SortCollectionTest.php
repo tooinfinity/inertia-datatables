@@ -58,6 +58,53 @@ describe('SortCollection', function (): void {
         expect($collection->all()[2]->direction)->toBe('asc');
     });
 
+    it('normalizes duplicate query-string sorts using the last direction and first position', function (): void {
+        foreach ([
+            'name,-name' => [
+                ['column' => 'name', 'direction' => 'desc'],
+            ],
+            '-name,name' => [
+                ['column' => 'name', 'direction' => 'asc'],
+            ],
+            'name,email,-name' => [
+                ['column' => 'name', 'direction' => 'desc'],
+                ['column' => 'email', 'direction' => 'asc'],
+            ],
+            'name,-email,name' => [
+                ['column' => 'name', 'direction' => 'asc'],
+                ['column' => 'email', 'direction' => 'desc'],
+            ],
+            'name,-name,+name' => [
+                ['column' => 'name', 'direction' => 'asc'],
+            ],
+        ] as $queryString => $expected) {
+            $collection = SortCollection::fromQueryString($queryString);
+
+            expect($collection->toArray())->toBe($expected)
+                ->and($collection->toQueryString())->toBe(match ($queryString) {
+                    'name,-name' => '-name',
+                    '-name,name' => 'name',
+                    'name,email,-name' => '-name,email',
+                    'name,-email,name' => 'name,-email',
+                    'name,-name,+name' => 'name',
+                });
+        }
+    });
+
+    it('normalizes duplicate sorts in directly constructed collections', function (): void {
+        $collection = new SortCollection([
+            Sort::make('name'),
+            Sort::make('email', 'desc'),
+            Sort::make('name', 'desc'),
+        ]);
+
+        expect($collection->all())->toHaveCount(2)
+            ->and($collection->toArray())->toBe([
+                ['column' => 'name', 'direction' => 'desc'],
+                ['column' => 'email', 'direction' => 'desc'],
+            ]);
+    });
+
     it('handles empty query string', function (): void {
         $collection = SortCollection::fromQueryString('');
 
@@ -90,6 +137,15 @@ describe('SortCollection', function (): void {
         expect($collection->count())->toBe(2);
         expect($collection->all()[0]->column)->toBe('a');
         expect($collection->all()[1]->column)->toBe('b');
+    });
+
+    it('limits normalized sorts rather than duplicate occurrences', function (): void {
+        $collection = SortCollection::fromQueryString('name,email,-name')->limit(2);
+
+        expect($collection->toArray())->toBe([
+            ['column' => 'name', 'direction' => 'desc'],
+            ['column' => 'email', 'direction' => 'asc'],
+        ]);
     });
 
     it('returns original collection when limit not exceeded', function (): void {
