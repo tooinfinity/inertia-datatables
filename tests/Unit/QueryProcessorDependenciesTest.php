@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Container\Container;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use TooInfinity\InertiaDataTables\Column;
@@ -62,11 +63,24 @@ it('uses the container-managed TableColumns instance in DataTable handle', funct
     Schema::table('dependency_injection_users', function ($table): void {
         $table->unsignedBigInteger('id')->nullable();
     });
+    DB::table('teams')->insert([['id' => 1], ['id' => 2]]);
+    DB::table('dependency_injection_users')->insert([
+        ['id' => 2, 'team_id' => 1, 'name' => 'Same'],
+        ['id' => 1, 'team_id' => 2, 'name' => 'Same'],
+    ]);
 
     $query = DB::table('dependency_injection_users')
         ->join('teams', 'dependency_injection_users.team_id', '=', 'teams.id')
         ->select('dependency_injection_users.name')
         ->orderBy('dependency_injection_users.name');
+    $paginationQueries = new ArrayObject;
+    DB::listen(function (QueryExecuted $executedQuery) use ($paginationQueries): void {
+        $sql = strtolower(str_replace(['"', '`'], '', $executedQuery->sql));
+
+        if (str_contains($sql, ' limit ')) {
+            $paginationQueries[] = $sql;
+        }
+    });
 
     DataTable::query($query)
         ->columns([Column::make('name')->sortable()])
@@ -79,8 +93,10 @@ it('uses the container-managed TableColumns instance in DataTable handle', funct
             filters: new FilterCollection,
         ));
 
-    // A new instance would see the added id column and append it as a tiebreaker.
-    expect($query->orders)->toHaveCount(1);
+    // The cached container instance should not see the added id column and append it.
+    expect($paginationQueries)->toHaveCount(1)
+        ->and($paginationQueries[0])->toContain('order by dependency_injection_users.name asc')
+        ->not->toContain('dependency_injection_users.id asc');
 });
 
 it('uses an explicitly supplied TableColumns instance for its default SortApplier', function (): void {
