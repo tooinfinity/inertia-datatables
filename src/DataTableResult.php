@@ -125,7 +125,10 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
         }
 
         $exposed = clone $row;
-        $exposed->unsetRelations();
+
+        // Appended accessors may depend on eager-loaded relations during serialization.
+        // Keep those relations loaded while excluding them from the serialized row.
+        $exposed->makeHidden(array_keys($exposed->getRelations()));
 
         return $exposed;
     }

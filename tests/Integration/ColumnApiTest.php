@@ -16,6 +16,7 @@ use TooInfinity\InertiaDataTables\Searching\SearchCollection;
 use TooInfinity\InertiaDataTables\Sorting\Sort;
 use TooInfinity\InertiaDataTables\Sorting\SortCollection;
 use Workbench\App\Models\Post;
+use Workbench\App\Models\User;
 
 beforeEach(function (): void {
     Schema::create('users', function ($table): void {
@@ -291,6 +292,51 @@ describe('Column API: relationships', function (): void {
         expect($row)->toHaveKey('author_name', 'Ada Lovelace')
             ->and($row)->not->toHaveKey('user')
             ->and($serialized)->not->toContain('related-secret@example.com');
+    });
+
+    it('keeps appended accessors that read eager-loaded relationships working with exposeAll', function (): void {
+        createPost('First post', 'Ada Lovelace');
+        createPost('Second post', 'Grace Hopper');
+
+        $model = new class extends Illuminate\Database\Eloquent\Model
+        {
+            protected $appends = ['author_label'];
+
+            protected $table = 'posts';
+
+            public function user(): Illuminate\Database\Eloquent\Relations\BelongsTo
+            {
+                return $this->belongsTo(User::class);
+            }
+
+            public function getAuthorLabelAttribute(): string
+            {
+                return $this->user->name;
+            }
+        };
+
+        $previous = Illuminate\Database\Eloquent\Model::preventsLazyLoading();
+        Illuminate\Database\Eloquent\Model::preventLazyLoading();
+
+        try {
+            $result = DataTable::query($model::query())
+                ->columns([
+                    Column::make('title'),
+                    Column::make('author_name')->relation('user', 'name'),
+                ])
+                ->exposeAll()
+                ->handle(datatableRequest());
+
+            $serialized = json_encode($result);
+        } finally {
+            Illuminate\Database\Eloquent\Model::preventLazyLoading($previous);
+        }
+
+        $row = json_decode($serialized, true)['data'][0];
+
+        expect($row)->toHaveKey('author_label', 'Ada Lovelace')
+            ->and($row)->toHaveKey('author_name', 'Ada Lovelace')
+            ->and($row)->not->toHaveKey('user');
     });
 
     it('searches a relation column with whereHas', function (): void {
