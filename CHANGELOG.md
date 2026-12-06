@@ -2,6 +2,8 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
+- fix: isolate DataTable query state ([#206](https://github.com/tooinfinity/inertia-datatables/issues/206)) ([242cf66](https://github.com/tooinfinity/inertia-datatables/commit/242cf66f2bf2b53857cc7832a0bc6f8c82e89e5d))
+
 - fix: avoid PHP 8.4 array helpers ([#202](https://github.com/tooinfinity/inertia-datatables/issues/202)) ([f9e4fce](https://github.com/tooinfinity/inertia-datatables/commit/f9e4fce77fbdfb7b7b758978f62e05dd49814b3d))
 
 - docs: document reserved filter-value sentinels ([#177](https://github.com/tooinfinity/inertia-datatables/issues/177)) ([7a4f252](https://github.com/tooinfinity/inertia-datatables/commit/7a4f252682b13e2f4f8098ee1d54d8b9dfeb0165))
