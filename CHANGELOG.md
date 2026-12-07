@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
-- fix: align Composer runtime dependencies ([#216](https://github.com/tooinfinity/inertia-datatables/issues/216))
+- fix: align Composer runtime dependencies ([#216](https://github.com/tooinfinity/inertia-datatables/issues/216)) ([566b5cf](https://github.com/tooinfinity/inertia-datatables/commit/566b5cf914426bd1596609a2c3cfd386e923beb6))
 
 - fix: validate pagination configuration ([#215](https://github.com/tooinfinity/inertia-datatables/issues/215)) ([975a4b8](https://github.com/tooinfinity/inertia-datatables/commit/975a4b8d418a84978d7b627ae0e35a0a4a4e1324))
 
