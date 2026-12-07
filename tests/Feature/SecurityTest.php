@@ -849,7 +849,11 @@ describe('Security: Pagination Limits and Invalid Values', function (): void {
     });
 
     it('respects a custom max_per_page when capping huge pages', function (): void {
-        config(['inertia-datatables.max_per_page' => 2]);
+        config([
+            'inertia-datatables.default_per_page' => 2,
+            'inertia-datatables.max_per_page' => 2,
+            'inertia-datatables.per_page_options' => [2],
+        ]);
 
         makeTestRoute('/security-page-custom-max', [
             Column::make('name')->sortable(),

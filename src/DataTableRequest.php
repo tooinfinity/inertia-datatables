@@ -33,10 +33,9 @@ final readonly class DataTableRequest implements JsonSerializable
             $request = $request->duplicate(is_array($query) ? $query : []);
         }
 
-        /** @var int $defaultPerPage */
-        $defaultPerPage = config('inertia-datatables.default_per_page', 25);
-        /** @var int $maxPerPage */
-        $maxPerPage = config('inertia-datatables.max_per_page', 100);
+        $paginationSettings = QueryConfig::paginationSettings();
+        $defaultPerPage = $paginationSettings['default_per_page'];
+        $maxPerPage = $paginationSettings['max_per_page'];
 
         $perPageQuery = $request->query($queryConfig->perPage);
         $perPageProvided = is_scalar($perPageQuery);

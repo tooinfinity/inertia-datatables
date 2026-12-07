@@ -35,6 +35,66 @@ final readonly class QueryConfig
         }
     }
 
+    /**
+     * @internal
+     *
+     * @return array{default_per_page: int, max_per_page: int, per_page_options: array<int, int>}
+     */
+    public static function paginationSettings(): array
+    {
+        $defaultPerPage = config('inertia-datatables.default_per_page', 25);
+        $maxPerPage = config('inertia-datatables.max_per_page', 100);
+        $perPageOptions = config('inertia-datatables.per_page_options', [10, 25, 50, 100]);
+
+        if (! is_int($defaultPerPage)) {
+            throw new InvalidArgumentException('Pagination config default_per_page must be an integer.');
+        }
+
+        if ($defaultPerPage < 1) {
+            throw new InvalidArgumentException('Pagination config default_per_page must be >= 1.');
+        }
+
+        if (! is_int($maxPerPage)) {
+            throw new InvalidArgumentException('Pagination config max_per_page must be an integer.');
+        }
+
+        if ($maxPerPage < 1) {
+            throw new InvalidArgumentException('Pagination config max_per_page must be >= 1.');
+        }
+
+        if ($defaultPerPage > $maxPerPage) {
+            throw new InvalidArgumentException('Pagination config default_per_page must not exceed max_per_page.');
+        }
+
+        if (! is_array($perPageOptions)) {
+            throw new InvalidArgumentException('Pagination config per_page_options must be an array of integers.');
+        }
+
+        $validatedOptions = [];
+
+        foreach ($perPageOptions as $option) {
+            if (! is_int($option)) {
+                throw new InvalidArgumentException('Pagination config per_page_options must contain only integers.');
+            }
+
+            if ($option < 1) {
+                throw new InvalidArgumentException('Pagination config per_page_options must contain only values >= 1.');
+            }
+
+            if ($option > $maxPerPage) {
+                throw new InvalidArgumentException('Pagination config per_page_options must not exceed max_per_page.');
+            }
+
+            $validatedOptions[] = $option;
+        }
+
+        return [
+            'default_per_page' => $defaultPerPage,
+            'max_per_page' => $maxPerPage,
+            'per_page_options' => $validatedOptions,
+        ];
+    }
+
     public static function fromConfig(): self
     {
         /** @var array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string} $queryConfig */
