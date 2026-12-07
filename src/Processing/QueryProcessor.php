@@ -77,6 +77,7 @@ final readonly class QueryProcessor
         string $defaultSortDirection = 'desc',
         ?int $perPageOverride = null,
     ): DataTableResult {
+        $paginationSettings = QueryConfig::paginationSettings();
         $query = clone $query;
 
         $this->registry->validateRequest($request);
@@ -92,8 +93,7 @@ final readonly class QueryProcessor
         $sorts = $this->sortApplier->resolveSorts($request, $defaultSortColumn, $defaultSortDirection);
         $this->sortApplier->apply($query, $sorts, $isDefaultSort);
 
-        /** @var int $maxPerPage */
-        $maxPerPage = config('inertia-datatables.max_per_page', 100);
+        $maxPerPage = $paginationSettings['max_per_page'];
         $perPage = $this->resolvePerPage($request, $perPageOverride, $maxPerPage);
 
         // Clamp the page using the final effective page size so the pagination
@@ -118,7 +118,7 @@ final readonly class QueryProcessor
             paginator: $paginator,
             columns: array_map(fn (Column $column): array => $column->toArray(), $this->columns),
             query: $this->buildQueryState($request, $page, $perPage, $sorts),
-            config: $this->buildConfig($perPage, $maxPerPage, $queryConfig),
+            config: $this->buildConfig($perPage, $paginationSettings['per_page_options'], $queryConfig),
             exposeAll: $this->exposeAll,
             responseKeys: $this->responseKeys,
             computedValues: $this->valueComputer->compute($paginator->items(), $query),
@@ -139,9 +139,10 @@ final readonly class QueryProcessor
     }
 
     /**
+     * @param  array<int, int>  $configuredOptions
      * @return array{debounce: int, max_sorts: int, per_page_options: array<int, int>, query_keys: array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}}
      */
-    private function buildConfig(int $perPage, int $maxPerPage, QueryConfig $queryConfig): array
+    private function buildConfig(int $perPage, array $configuredOptions, QueryConfig $queryConfig): array
     {
         /** @var int $debounce */
         $debounce = config('inertia-datatables.search.debounce', 300);
@@ -149,7 +150,7 @@ final readonly class QueryProcessor
         return [
             'debounce' => $debounce,
             'max_sorts' => $queryConfig->maxSorts,
-            'per_page_options' => $this->resolvePerPageOptions($perPage, $maxPerPage),
+            'per_page_options' => $this->resolvePerPageOptions($perPage, $configuredOptions),
             'query_keys' => $queryConfig->toQueryKeys(),
         ];
     }
@@ -167,17 +168,12 @@ final readonly class QueryProcessor
     }
 
     /**
+     * @param  array<int, int>  $configuredOptions
      * @return array<int, int>
      */
-    private function resolvePerPageOptions(int $perPage, int $maxPerPage): array
+    private function resolvePerPageOptions(int $perPage, array $configuredOptions): array
     {
-        /** @var array<int, int> $configuredOptions */
-        $configuredOptions = config('inertia-datatables.per_page_options', [10, 25, 50, 100]);
-
-        $options = array_values(array_unique(array_filter(
-            $configuredOptions,
-            fn (int $option): bool => $option >= 1 && $option <= $maxPerPage,
-        )));
+        $options = array_values(array_unique($configuredOptions));
 
         if (! in_array($perPage, $options, true)) {
             $options[] = $perPage;

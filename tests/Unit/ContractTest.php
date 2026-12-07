@@ -77,6 +77,43 @@ it('enforces max_per_page limit', function (): void {
     expect($dataTableRequest->perPage)->toBe(100); // max_per_page
 });
 
+it('rejects invalid pagination configuration values', function (string $key, mixed $value): void {
+    config()->set("inertia-datatables.{$key}", $value);
+
+    expect(fn (): DataTableRequest => DataTableRequest::fromRequest(Request::create('/test')))
+        ->toThrow(InvalidArgumentException::class);
+})->with([
+    ['default_per_page', 0],
+    ['default_per_page', -1],
+    ['default_per_page', '25'],
+    ['max_per_page', 0],
+    ['max_per_page', -1],
+    ['max_per_page', 100.0],
+    ['per_page_options', '10,25'],
+    ['per_page_options', [10, '25']],
+    ['per_page_options', [0]],
+    ['per_page_options', [-1]],
+    ['per_page_options', [101]],
+]);
+
+it('rejects a default page size greater than the configured maximum', function (): void {
+    config()->set('inertia-datatables.default_per_page', 51);
+    config()->set('inertia-datatables.max_per_page', 50);
+
+    expect(fn (): DataTableRequest => DataTableRequest::fromRequest(Request::create('/test')))
+        ->toThrow(InvalidArgumentException::class, 'default_per_page must not exceed max_per_page');
+});
+
+it('accepts a page size of one as the minimum pagination boundary', function (): void {
+    config()->set('inertia-datatables.default_per_page', 1);
+    config()->set('inertia-datatables.max_per_page', 1);
+    config()->set('inertia-datatables.per_page_options', [1]);
+
+    $dataTableRequest = DataTableRequest::fromRequest(Request::create('/test'));
+
+    expect($dataTableRequest->perPage)->toBe(1);
+});
+
 it('handles searches parameter in both array and bracket notation', function (): void {
     // Array format: searches[name]=john
     $request1 = Request::create('/test?searches[name]=john&searches[email]=example');

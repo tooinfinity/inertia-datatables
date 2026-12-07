@@ -400,9 +400,9 @@ $users = DataTable::query(User::query())
     ->handle();
 ```
 
-The default applies when the request does not include a `per_page` parameter. A client-supplied `per_page` takes precedence, allowing the user to choose another configured page size. Both values are clamped to `max_per_page`.
+The default applies when the request does not include a `per_page` parameter. A client-supplied `per_page` takes precedence, allowing the user to choose another page size. Table-level and client-supplied values are capped at `max_per_page`; the configured `default_per_page` must itself be a positive integer no greater than that maximum.
 
-The effective page size is returned in both `query.per_page` and `meta.per_page`, so the frontend always reflects the number of rows actually loaded. The effective value is also included in `config.per_page_options`; options above `max_per_page` are excluded.
+The effective page size is returned in both `query.per_page` and `meta.per_page`, so the frontend always reflects the number of rows actually loaded. The effective value is also included in `config.per_page_options`. Configured page sizes must be positive integers no greater than `max_per_page`; invalid pagination configuration throws an `InvalidArgumentException`. Valid options are deduplicated and sorted before being returned.
 
 ### Stable Pagination
 

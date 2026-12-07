@@ -7,6 +7,7 @@ use Illuminate\Support\Facades\Schema;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTable;
 use TooInfinity\InertiaDataTables\DataTableRequest;
+use TooInfinity\InertiaDataTables\DataTableResult;
 use TooInfinity\InertiaDataTables\QueryConfig;
 use Workbench\App\Models\User;
 
@@ -103,6 +104,7 @@ it('uses the table per-page default when the client does not provide one', funct
     expect($array['meta']['per_page'])->toBe(15)
         ->and($array['query']['per_page'])->toBe(15)
         ->and($array['query']['per_page'])->toBe($array['meta']['per_page'])
+        ->and($result->paginator->perPage())->toBe(15)
         ->and($array['config']['per_page_options'])->toContain(15);
 });
 
@@ -118,20 +120,37 @@ it('lets a client per-page value override the table default', function (): void 
 
     expect($array['meta']['per_page'])->toBe(50)
         ->and($array['query']['per_page'])->toBe(50)
-        ->and($array['query']['per_page'])->toBe($array['meta']['per_page']);
+        ->and($array['query']['per_page'])->toBe($array['meta']['per_page'])
+        ->and($result->paginator->perPage())->toBe(50)
+        ->and($array['config']['per_page_options'])->toContain(50);
 });
 
-it('excludes per-page options above the configured maximum', function (): void {
+it('normalizes per-page options and includes the effective page size', function (): void {
+    config()->set('inertia-datatables.default_per_page', 33);
     config()->set('inertia-datatables.max_per_page', 50);
-    config()->set('inertia-datatables.per_page_options', [10, 50, 100]);
+    config()->set('inertia-datatables.per_page_options', [25, 10, 25, 33]);
 
     $request = DataTableRequest::fromRequest(Request::create('/test'));
 
     $result = DataTable::query(User::query())
         ->columns([Column::make('name')->sortable()])
         ->handle($request);
+    $array = $result->toArray();
 
-    expect($result->config['per_page_options'])->toBe([10, 25, 50]);
+    expect($array['config']['per_page_options'])->toBe([10, 25, 33])
+        ->and($array['query']['per_page'])->toBe(33)
+        ->and($array['meta']['per_page'])->toBe(33)
+        ->and($result->paginator->perPage())->toBe(33);
+});
+
+it('validates pagination configuration when processing an explicit request', function (): void {
+    $request = DataTableRequest::fromRequest(Request::create('/test'));
+    config()->set('inertia-datatables.per_page_options', [10, 101]);
+
+    expect(fn (): DataTableResult => DataTable::query(User::query())
+        ->columns([Column::make('name')->sortable()])
+        ->handle($request))
+        ->toThrow(InvalidArgumentException::class, 'per_page_options must not exceed max_per_page');
 });
 
 it('returns deterministic JSON response structure with QueryBuilder', function (): void {
