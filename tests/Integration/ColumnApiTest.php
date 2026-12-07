@@ -165,6 +165,18 @@ describe('Column API: database fields', function (): void {
 
         expect($result->paginator->total())->toBe(1);
         expect($result->paginator->first()->title)->toBe('Second post');
+        expect($result->toArray()['data'][0]->author_name)->toBe('Grace Hopper');
+    });
+
+    it('rejects an aliased database field that conflicts with the response column name', function (): void {
+        createPost('First post', 'Ada Lovelace');
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+            ->columns([
+                Column::make('author_name')->field('name as user_name'),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(InvalidColumnException::class, 'Column [author_name] declares field alias [user_name]');
     });
 
     it('requires a string database column identifier', function (): void {

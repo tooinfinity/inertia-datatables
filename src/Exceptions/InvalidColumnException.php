@@ -20,6 +20,13 @@ final class InvalidColumnException extends InvalidDataTableException
         );
     }
 
+    public static function fieldAliasMismatch(string $column, string $alias): self
+    {
+        return new self(
+            sprintf('Column [%s] declares field alias [%s]; the alias must match the column name.', $column, $alias),
+        );
+    }
+
     public static function unknownRelation(string $column, string $relation): self
     {
         return new self(

@@ -33,11 +33,21 @@ final readonly class ColumnRegistry
         private array $responseKeys = [],
     ) {
         $index = [];
+        $projection = new Projection;
+
         foreach ($columns as $column) {
             $name = $column->name;
 
             if (isset($index[$name])) {
                 throw DuplicateColumnException::duplicate($name);
+            }
+
+            if ($column->field !== null) {
+                [, $alias] = $projection->parse($column->field);
+
+                if ($alias !== null && $alias !== $name) {
+                    throw InvalidColumnException::fieldAliasMismatch($name, $alias);
+                }
             }
 
             $index[$name] = $column;
