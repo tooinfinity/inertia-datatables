@@ -49,4 +49,45 @@ final class TableColumns
 
         return $exists;
     }
+
+    /**
+     * Determine whether the table's exact column listing contains each requested column.
+     *
+     * @param  array<int, string>  $requestedColumns
+     * @return array<string, bool>
+     */
+    public function hasColumns(ConnectionInterface $connection, string $table, array $requestedColumns): array
+    {
+        $columns = $this->cache[$connection] ?? [];
+        $results = [];
+        $missing = [];
+
+        foreach ($requestedColumns as $column) {
+            $key = $table.'|exact|'.$column;
+
+            if (array_key_exists($key, $columns)) {
+                $results[$column] = $columns[$key];
+
+                continue;
+            }
+
+            $missing[$column] = $key;
+        }
+
+        if ($missing !== []) {
+            $databaseColumns = $connection instanceof Connection
+                ? $connection->getSchemaBuilder()->getColumnListing($table)
+                : [];
+
+            foreach ($missing as $column => $key) {
+                $exists = in_array($column, $databaseColumns, true);
+                $columns[$key] = $exists;
+                $results[$column] = $exists;
+            }
+
+            $this->cache[$connection] = $columns;
+        }
+
+        return $results;
+    }
 }

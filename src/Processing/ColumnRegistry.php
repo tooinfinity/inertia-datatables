@@ -125,7 +125,7 @@ final readonly class ColumnRegistry
      *
      * @param  \Illuminate\Database\Eloquent\Builder<TModel>|\Illuminate\Database\Query\Builder  $query
      */
-    public function applyColumnFields(\Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder $query): void
+    public function applyColumnFields(\Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder $query, TableColumns $tableColumns): void
     {
         $queryBuilder = $query instanceof \Illuminate\Database\Eloquent\Builder ? $query->getQuery() : $query;
         $qualifier = $this->tableQualifier($queryBuilder->from);
@@ -147,18 +147,13 @@ final readonly class ColumnRegistry
         }
 
         $selectedAliases = array_column((new Projection)->items($queryBuilder), 'alias');
-
-        // Resolve the table's column listing once so response keys are not
-        // re-checked against the schema for every key.
-        $databaseColumns = [];
-        if ($query instanceof \Illuminate\Database\Eloquent\Builder) {
-            // Do not silently treat a failed schema lookup as an empty table:
-            // doing so would omit valid response keys and return incomplete data.
-            // Let the original database/schema exception surface to the caller.
-            $databaseColumns = $query->getModel()->getConnection()
-                ->getSchemaBuilder()
-                ->getColumnListing($query->getModel()->getTable());
-        }
+        $databaseColumns = $query instanceof \Illuminate\Database\Eloquent\Builder
+            ? $tableColumns->hasColumns(
+                $query->getModel()->getConnection(),
+                $query->getModel()->getTable(),
+                $this->responseKeys,
+            )
+            : [];
 
         foreach ($this->responseKeys as $responseKey) {
             // Relation keys are eager-loaded separately; only plain attributes
@@ -177,7 +172,7 @@ final readonly class ColumnRegistry
             // real columns so we never emit SQL for an unknown column. Query
             // Builder results have no computed attributes, so every key is a
             // valid SQL column there.
-            if ($query instanceof \Illuminate\Database\Eloquent\Builder && ! in_array($responseKey, $databaseColumns, true)) {
+            if ($query instanceof \Illuminate\Database\Eloquent\Builder && ! ($databaseColumns[$responseKey] ?? false)) {
                 continue;
             }
 
