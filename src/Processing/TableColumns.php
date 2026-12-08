@@ -37,7 +37,7 @@ final class TableColumns
         $columns = $this->cache[$connection] ?? [];
         $key = $table.'|'.$column;
 
-        if (isset($columns[$key])) {
+        if (array_key_exists($key, $columns)) {
             return $columns[$key];
         }
 
@@ -63,7 +63,7 @@ final class TableColumns
         $missing = [];
 
         foreach ($requestedColumns as $column) {
-            $key = $table.'|exact|'.$column;
+            $key = $table.'|'.$column;
 
             if (array_key_exists($key, $columns)) {
                 $results[$column] = $columns[$key];
@@ -79,10 +79,22 @@ final class TableColumns
                 ? $connection->getSchemaBuilder()->getColumnListing($table)
                 : [];
 
+            foreach ($databaseColumns as $databaseColumn) {
+                $key = $table.'|'.$databaseColumn;
+
+                if (! array_key_exists($key, $columns)) {
+                    $columns[$key] = true;
+                }
+            }
+
             foreach ($missing as $column => $key) {
                 $exists = in_array($column, $databaseColumns, true);
-                $columns[$key] = $exists;
-                $results[$column] = $exists;
+
+                if (! array_key_exists($key, $columns)) {
+                    $columns[$key] = $exists;
+                }
+
+                $results[$column] = $columns[$key];
             }
 
             $this->cache[$connection] = $columns;

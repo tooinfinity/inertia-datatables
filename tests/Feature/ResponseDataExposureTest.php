@@ -11,6 +11,7 @@ use Illuminate\Support\Facades\Schema;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTable;
 use TooInfinity\InertiaDataTables\DataTableRequest;
+use TooInfinity\InertiaDataTables\Processing\TableColumns;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {
@@ -32,6 +33,7 @@ beforeEach(function (): void {
 afterEach(function (): void {
     Schema::dropIfExists('users');
     Schema::dropIfExists('response_key_cache_users');
+    Schema::dropIfExists('response_key_cache_cross_method');
 });
 
 it('restricts Eloquent response data to declared columns', function (): void {
@@ -188,6 +190,37 @@ it('reuses cached schema lookups when handling the same response key repeatedly'
         ->and(json_decode(json_encode($second), true)['data'][0])
         ->toHaveKeys(['id', 'name', 'email'])
         ->and($schemaLookups)->toHaveCount(1);
+});
+
+it('shares schema lookup cache entries between single and batched column checks', function (): void {
+    Schema::create('response_key_cache_cross_method', function ($table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    $connection = DB::connection();
+    $tableColumns = new TableColumns;
+    $schemaLookups = new ArrayObject;
+
+    DB::listen(function (QueryExecuted $query) use ($schemaLookups): void {
+        $sql = strtolower($query->sql);
+
+        if (str_contains($sql, 'information_schema.') || str_contains($sql, 'pg_attribute') || preg_match('/\\bpragma_table_xinfo\\b/', $sql) === 1) {
+            $schemaLookups[] = $sql;
+        }
+    });
+
+    expect($tableColumns->hasColumns($connection, 'response_key_cache_cross_method', ['id']))
+        ->toBe(['id' => true])
+        ->and($tableColumns->hasColumn($connection, 'response_key_cache_cross_method', 'name'))->toBeTrue()
+        ->and($schemaLookups)->toHaveCount(1);
+
+    $tableColumns = new TableColumns;
+    expect($tableColumns->hasColumn($connection, 'response_key_cache_cross_method', 'missing'))->toBeFalse()
+        ->and($schemaLookups)->toHaveCount(2)
+        ->and($tableColumns->hasColumns($connection, 'response_key_cache_cross_method', ['missing']))
+        ->toBe(['missing' => false])
+        ->and($schemaLookups)->toHaveCount(2);
 });
 
 it('propagates database exceptions from response-key schema lookups', function (): void {
