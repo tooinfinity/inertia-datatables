@@ -36,7 +36,7 @@ final class TableColumns
      */
     public function hasColumn(ConnectionInterface $connection, string $table, string $column): bool
     {
-        return $this->hasColumns($connection, $table, [$column])[$column] ?? false;
+        return $this->lookupColumns($connection, $table, [$column], caseSensitive: false)[$column] ?? false;
     }
 
     /**
@@ -47,12 +47,25 @@ final class TableColumns
      */
     public function hasColumns(ConnectionInterface $connection, string $table, array $requestedColumns): array
     {
+        return $this->lookupColumns($connection, $table, $requestedColumns, caseSensitive: true);
+    }
+
+    /**
+     * @param  array<int, string>  $requestedColumns
+     * @return array<string, bool>
+     */
+    private function lookupColumns(
+        ConnectionInterface $connection,
+        string $table,
+        array $requestedColumns,
+        bool $caseSensitive,
+    ): array {
         $columns = $this->cache[$connection] ?? [];
         $results = [];
         $missing = [];
 
         foreach ($requestedColumns as $column) {
-            $key = $table.'|'.$column;
+            $key = $this->cacheKey($table, $column, $caseSensitive);
 
             if (array_key_exists($key, $columns)) {
                 $results[$column] = $columns[$key];
@@ -66,19 +79,30 @@ final class TableColumns
         if ($missing !== []) {
             $databaseColumns = $this->getColumnListing($connection, $table);
 
-            foreach ($databaseColumns as $databaseColumn) {
-                $key = $table.'|'.$databaseColumn;
+            $normalizedDatabaseColumns = array_map(strtolower(...), $databaseColumns);
 
-                if (! array_key_exists($key, $columns)) {
-                    $columns[$key] = true;
+            foreach ($databaseColumns as $databaseColumn) {
+                foreach ([true, false] as $matchCase) {
+                    $key = $this->cacheKey($table, $databaseColumn, $matchCase);
+
+                    if (! array_key_exists($key, $columns)) {
+                        $columns[$key] = true;
+                    }
                 }
             }
 
             foreach ($missing as $column => $key) {
-                $exists = in_array($column, $databaseColumns, true);
+                $exactKey = $this->cacheKey($table, $column, caseSensitive: true);
+                $insensitiveKey = $this->cacheKey($table, $column, caseSensitive: false);
+                $exactExists = in_array($column, $databaseColumns, true);
+                $insensitiveExists = in_array(strtolower($column), $normalizedDatabaseColumns, true);
 
-                if (! array_key_exists($key, $columns)) {
-                    $columns[$key] = $exists;
+                if (! array_key_exists($exactKey, $columns)) {
+                    $columns[$exactKey] = $exactExists;
+                }
+
+                if (! array_key_exists($insensitiveKey, $columns)) {
+                    $columns[$insensitiveKey] = $insensitiveExists;
                 }
 
                 $results[$column] = $columns[$key];
@@ -88,6 +112,11 @@ final class TableColumns
         }
 
         return $results;
+    }
+
+    private function cacheKey(string $table, string $column, bool $caseSensitive): string
+    {
+        return ($caseSensitive ? 'exact|' : 'insensitive|').$table.'|'.($caseSensitive ? $column : strtolower($column));
     }
 
     /**

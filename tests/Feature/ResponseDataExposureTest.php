@@ -35,6 +35,7 @@ afterEach(function (): void {
     Schema::dropIfExists('users');
     Schema::dropIfExists('response_key_cache_users');
     Schema::dropIfExists('response_key_cache_cross_method');
+    Schema::dropIfExists('response_key_cache_case_sensitivity');
 });
 
 it('restricts Eloquent response data to declared columns', function (): void {
@@ -222,6 +223,25 @@ it('shares schema lookup cache entries between single and batched column checks'
         ->and($tableColumns->hasColumns($connection, 'response_key_cache_cross_method', ['missing']))
         ->toBe(['missing' => false])
         ->and($schemaLookups)->toHaveCount(2);
+});
+
+it('keeps response-key matching exact while stable-ordering checks ignore case', function (): void {
+    Schema::create('response_key_cache_case_sensitivity', function ($table): void {
+        $table->increments('ID');
+    });
+
+    $connection = DB::connection();
+    $tableColumns = new TableColumns;
+
+    expect($tableColumns->hasColumns($connection, 'response_key_cache_case_sensitivity', ['id']))
+        ->toBe(['id' => false])
+        ->and($tableColumns->hasColumn($connection, 'response_key_cache_case_sensitivity', 'id'))->toBeTrue();
+
+    $reverseTableColumns = new TableColumns;
+
+    expect($reverseTableColumns->hasColumn($connection, 'response_key_cache_case_sensitivity', 'id'))->toBeTrue()
+        ->and($reverseTableColumns->hasColumns($connection, 'response_key_cache_case_sensitivity', ['id']))
+        ->toBe(['id' => false]);
 });
 
 it('uses schema builders from custom connection implementations', function (): void {
