@@ -2,6 +2,8 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
+- perf: reuse cached response-key schema lookups ([#217](https://github.com/tooinfinity/inertia-datatables/issues/217)) ([58473b6](https://github.com/tooinfinity/inertia-datatables/commit/58473b6e563a2cf481457a7382a2de22087e3e4d))
+
 - fix: align Composer runtime dependencies ([#216](https://github.com/tooinfinity/inertia-datatables/issues/216)) ([566b5cf](https://github.com/tooinfinity/inertia-datatables/commit/566b5cf914426bd1596609a2c3cfd386e923beb6))
 
 - fix: validate pagination configuration ([#215](https://github.com/tooinfinity/inertia-datatables/issues/215)) ([975a4b8](https://github.com/tooinfinity/inertia-datatables/commit/975a4b8d418a84978d7b627ae0e35a0a4a4e1324))
