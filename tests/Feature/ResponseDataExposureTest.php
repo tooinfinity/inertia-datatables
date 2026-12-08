@@ -175,7 +175,7 @@ it('reuses cached schema lookups when handling the same response key repeatedly'
     DB::listen(function (QueryExecuted $query) use ($schemaLookups): void {
         $sql = strtolower($query->sql);
 
-        if (str_contains($sql, 'information_schema.') || preg_match('/\\bpragma_table_xinfo\\b/', $sql) === 1) {
+        if (str_contains($sql, 'information_schema.') || str_contains($sql, 'pg_attribute') || preg_match('/\\bpragma_table_xinfo\\b/', $sql) === 1) {
             $schemaLookups[] = $sql;
         }
     });
