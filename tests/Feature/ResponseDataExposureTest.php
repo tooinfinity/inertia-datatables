@@ -2,6 +2,7 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model as BaseModel;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\QueryException;
@@ -221,6 +222,38 @@ it('shares schema lookup cache entries between single and batched column checks'
         ->and($tableColumns->hasColumns($connection, 'response_key_cache_cross_method', ['missing']))
         ->toBe(['missing' => false])
         ->and($schemaLookups)->toHaveCount(2);
+});
+
+it('uses schema builders from custom connection implementations', function (): void {
+    $schemaBuilder = Mockery::mock(Illuminate\Database\Schema\Builder::class);
+    $schemaBuilder->shouldReceive('getColumnListing')
+        ->once()
+        ->with('custom_connection_users')
+        ->andReturn(['id', 'name']);
+
+    $connection = Mockery::mock(ConnectionInterface::class);
+    $connection->shouldReceive('getSchemaBuilder')->once()->andReturn($schemaBuilder);
+
+    $tableColumns = new TableColumns;
+
+    expect($tableColumns->hasColumns($connection, 'custom_connection_users', ['id', 'missing']))
+        ->toBe(['id' => true, 'missing' => false])
+        ->and($tableColumns->hasColumn($connection, 'custom_connection_users', 'name'))->toBeTrue();
+
+    $reverseSchemaBuilder = Mockery::mock(Illuminate\Database\Schema\Builder::class);
+    $reverseSchemaBuilder->shouldReceive('getColumnListing')
+        ->once()
+        ->with('custom_connection_users')
+        ->andReturn(['id', 'name']);
+
+    $reverseConnection = Mockery::mock(ConnectionInterface::class);
+    $reverseConnection->shouldReceive('getSchemaBuilder')->once()->andReturn($reverseSchemaBuilder);
+
+    $reverseTableColumns = new TableColumns;
+
+    expect($reverseTableColumns->hasColumn($reverseConnection, 'custom_connection_users', 'name'))->toBeTrue()
+        ->and($reverseTableColumns->hasColumns($reverseConnection, 'custom_connection_users', ['id']))
+        ->toBe(['id' => true]);
 });
 
 it('propagates database exceptions from response-key schema lookups', function (): void {
