@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
+use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -73,6 +74,28 @@ function createPost(string $title, string $authorName, string $status = 'draft')
         'body' => 'Body of '.$title,
         'status' => $status,
     ]);
+}
+
+function assertInvalidRelationRejectedBeforeDataTableQueries(
+    EloquentBuilder $query,
+    string $relation,
+    string $message = 'unknown relationship',
+): void {
+    $executedQueries = [];
+
+    DB::listen(function (QueryExecuted $query) use (&$executedQueries): void {
+        $executedQueries[] = $query->sql;
+    });
+
+    expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query($query)
+        ->columns([
+            Column::make('relation_value')->relation($relation, 'name'),
+        ])
+        ->responseKey('name')
+        ->handle(datatableRequest()))
+        ->toThrow(InvalidColumnException::class, $message);
+
+    expect($executedQueries)->toBeEmpty();
 }
 
 describe('Column API: database fields', function (): void {
@@ -488,13 +511,104 @@ describe('Column API: relationships', function (): void {
             ->toThrow(InvalidColumnException::class, 'requires an Eloquent query');
     });
 
-    it('rejects an unknown relationship', function (): void {
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
-            ->columns([
-                Column::make('author_name')->relation('missing', 'name')->searchable(),
-            ])
-            ->handle(datatableRequest('Ada')))
-            ->toThrow(InvalidColumnException::class, 'unknown relationship');
+    it('rejects an unknown relationship before executing DataTable queries', function (): void {
+        assertInvalidRelationRejectedBeforeDataTableQueries(Post::query(), 'missing');
+    });
+
+    it('rejects has many relationships before executing DataTable queries', function (): void {
+        assertInvalidRelationRejectedBeforeDataTableQueries(
+            User::query(),
+            'posts',
+            'Only belongs to and has one relationships are supported.',
+        );
+    });
+
+    it('rejects belongs to many relationships before executing DataTable queries', function (): void {
+        $model = new class extends Illuminate\Database\Eloquent\Model
+        {
+            protected $table = 'posts';
+
+            public function relatedUsers(): Illuminate\Database\Eloquent\Relations\BelongsToMany
+            {
+                return $this->belongsToMany(User::class, 'post_user');
+            }
+        };
+
+        assertInvalidRelationRejectedBeforeDataTableQueries(
+            $model->newQuery(),
+            'relatedUsers',
+            'Only belongs to and has one relationships are supported.',
+        );
+    });
+
+    it('rejects private relationship methods before executing DataTable queries', function (): void {
+        $model = new class extends Illuminate\Database\Eloquent\Model
+        {
+            protected $table = 'posts';
+
+            private function hiddenRelation(): Illuminate\Database\Eloquent\Relations\BelongsTo
+            {
+                return $this->belongsTo(User::class);
+            }
+        };
+
+        assertInvalidRelationRejectedBeforeDataTableQueries($model->newQuery(), 'hiddenRelation');
+    });
+
+    it('rejects protected relationship methods before executing DataTable queries', function (): void {
+        $model = new class extends Illuminate\Database\Eloquent\Model
+        {
+            protected $table = 'posts';
+
+            protected function hiddenRelation(): Illuminate\Database\Eloquent\Relations\BelongsTo
+            {
+                return $this->belongsTo(User::class);
+            }
+        };
+
+        assertInvalidRelationRejectedBeforeDataTableQueries($model->newQuery(), 'hiddenRelation');
+    });
+
+    it('rejects public methods that do not return a relationship before executing DataTable queries', function (): void {
+        $model = new class extends Illuminate\Database\Eloquent\Model
+        {
+            protected $table = 'posts';
+
+            public function notARelation(): string
+            {
+                return 'not a relationship';
+            }
+        };
+
+        assertInvalidRelationRejectedBeforeDataTableQueries($model->newQuery(), 'notARelation');
+    });
+
+    it('converts invalid relationship return types to package exceptions', function (): void {
+        $model = new class extends Illuminate\Database\Eloquent\Model
+        {
+            protected $table = 'posts';
+
+            public function invalidReturnType(): Illuminate\Database\Eloquent\Relations\BelongsTo
+            {
+                return 'not a relationship';
+            }
+        };
+
+        assertInvalidRelationRejectedBeforeDataTableQueries($model->newQuery(), 'invalidReturnType');
+    });
+
+    it('rejects relationship methods that require arguments before executing DataTable queries', function (): void {
+        $model = new class extends Illuminate\Database\Eloquent\Model
+        {
+            protected $table = 'posts';
+
+            public function argumentRequired(string $required): Illuminate\Database\Eloquent\Relations\BelongsTo
+            {
+                return $this->belongsTo(User::class, $required);
+            }
+        };
+
+        assertInvalidRelationRejectedBeforeDataTableQueries($model->newQuery(), 'argumentRequired');
     });
 });
 

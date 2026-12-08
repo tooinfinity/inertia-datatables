@@ -11,6 +11,7 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use ReflectionMethod;
+use Throwable;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
 
@@ -54,11 +55,17 @@ final readonly class RelationResolver
 
         $method = new ReflectionMethod($instance, $name);
 
-        if (! $method->isPublic()) {
+        if (! $method->isPublic()
+            || ! is_callable([$instance, $name])
+            || $method->getNumberOfRequiredParameters() > 0) {
             throw InvalidColumnException::unknownRelation($column->name, $name);
         }
 
-        $relation = Relation::noConstraints(fn (): mixed => $method->invoke($instance));
+        try {
+            $relation = Relation::noConstraints(fn (): mixed => $method->invoke($instance));
+        } catch (Throwable) {
+            throw InvalidColumnException::unknownRelation($column->name, $name);
+        }
 
         if (! $relation instanceof Relation) {
             throw InvalidColumnException::unknownRelation($column->name, $name);
@@ -112,6 +119,30 @@ final readonly class RelationResolver
         }
 
         return $relation;
+    }
+
+    /**
+     * Validate every configured relation before the DataTable executes SQL.
+     *
+     * @template TQueryModel of Model
+     *
+     * @param  EloquentBuilder<TQueryModel>|QueryBuilder  $query
+     * @param  array<int, Column>  $columns
+     */
+    public function validateRelations(EloquentBuilder|QueryBuilder $query, array $columns): void
+    {
+        $validated = [];
+
+        foreach ($columns as $column) {
+            $name = $column->relation;
+
+            if ($name === null || isset($validated[$name])) {
+                continue;
+            }
+
+            $this->metadata($this->relationFor($this->eloquentQuery($query, $column), $column), $column);
+            $validated[$name] = true;
+        }
     }
 
     /**
