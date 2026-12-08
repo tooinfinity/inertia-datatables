@@ -21,6 +21,7 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     Schema::dropIfExists('users');
+    Schema::dropIfExists('stable_ordering_uppercase_id');
 });
 
 describe('StableOrdering', function (): void {
@@ -58,6 +59,21 @@ describe('StableOrdering', function (): void {
         expect($orders)->toHaveCount(1);
         expect($orders[0]['column'])->toBe('users.id');
         expect($orders[0]['direction'])->toBe('desc');
+    });
+
+    it('appends id tiebreaker when the database reports an uppercase primary key', function () use ($stableOrdering): void {
+        Schema::create('stable_ordering_uppercase_id', function ($table): void {
+            $table->increments('ID');
+            $table->string('name');
+        });
+
+        $query = DB::table('stable_ordering_uppercase_id')->select('name')->orderBy('name');
+
+        $stableOrdering->apply($query);
+
+        $orders = $query->orders ?? [];
+        expect($orders)->toHaveCount(2);
+        expect($orders[1]['column'])->toBe('id');
     });
 
     it('appends id tiebreaker to plain QueryBuilder queries', function () use ($stableOrdering): void {

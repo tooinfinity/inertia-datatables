@@ -2,13 +2,17 @@
 
 declare(strict_types=1);
 
+use Illuminate\Database\ConnectionInterface;
 use Illuminate\Database\Eloquent\Model as BaseModel;
+use Illuminate\Database\Events\QueryExecuted;
+use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTable;
 use TooInfinity\InertiaDataTables\DataTableRequest;
+use TooInfinity\InertiaDataTables\Processing\TableColumns;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {
@@ -29,6 +33,9 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     Schema::dropIfExists('users');
+    Schema::dropIfExists('response_key_cache_users');
+    Schema::dropIfExists('response_key_cache_cross_method');
+    Schema::dropIfExists('response_key_cache_case_sensitivity');
 });
 
 it('restricts Eloquent response data to declared columns', function (): void {
@@ -149,6 +156,154 @@ it('includes multiple chained response keys without exposing other undeclared at
     expect($row)->toHaveKeys(['id', 'status', 'name'])
         ->and($row)->toHaveCount(3)
         ->and($row)->not->toHaveKey('secret');
+});
+
+it('reuses cached schema lookups when handling the same response key repeatedly', function (): void {
+    Schema::create('response_key_cache_users', function ($table): void {
+        $table->id();
+        $table->string('name');
+        $table->string('email');
+    });
+    DB::table('response_key_cache_users')->insert(['name' => 'John Doe', 'email' => 'john@example.com']);
+
+    $model = new class extends BaseModel
+    {
+        protected $table = 'response_key_cache_users';
+    };
+
+    $table = DataTable::query($model::query())
+        ->columns([Column::make('name')])
+        ->responseKeys(['id', 'email']);
+    $schemaLookups = new ArrayObject;
+
+    DB::listen(function (QueryExecuted $query) use ($schemaLookups): void {
+        $sql = strtolower($query->sql);
+
+        if (str_contains($sql, 'information_schema.') || str_contains($sql, 'pg_attribute') || preg_match('/\\bpragma_table_xinfo\\b/', $sql) === 1) {
+            $schemaLookups[] = $sql;
+        }
+    });
+
+    $first = $table->handle(DataTableRequest::fromRequest(Request::create('/test')));
+    $second = $table->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    expect(json_decode(json_encode($first), true)['data'][0])
+        ->toHaveKeys(['id', 'name', 'email'])
+        ->and(json_decode(json_encode($second), true)['data'][0])
+        ->toHaveKeys(['id', 'name', 'email'])
+        ->and($schemaLookups)->toHaveCount(1);
+});
+
+it('shares schema lookup cache entries between single and batched column checks', function (): void {
+    Schema::create('response_key_cache_cross_method', function ($table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    $connection = DB::connection();
+    $tableColumns = new TableColumns;
+    $schemaLookups = new ArrayObject;
+
+    DB::listen(function (QueryExecuted $query) use ($schemaLookups): void {
+        $sql = strtolower($query->sql);
+
+        if (str_contains($sql, 'information_schema.') || str_contains($sql, 'pg_attribute') || preg_match('/\\bpragma_table_xinfo\\b/', $sql) === 1) {
+            $schemaLookups[] = $sql;
+        }
+    });
+
+    expect($tableColumns->hasColumns($connection, 'response_key_cache_cross_method', ['id']))
+        ->toBe(['id' => true])
+        ->and($tableColumns->hasColumn($connection, 'response_key_cache_cross_method', 'name'))->toBeTrue()
+        ->and($schemaLookups)->toHaveCount(1);
+
+    $tableColumns = new TableColumns;
+    expect($tableColumns->hasColumn($connection, 'response_key_cache_cross_method', 'missing'))->toBeFalse()
+        ->and($schemaLookups)->toHaveCount(2)
+        ->and($tableColumns->hasColumns($connection, 'response_key_cache_cross_method', ['missing']))
+        ->toBe(['missing' => false])
+        ->and($schemaLookups)->toHaveCount(2);
+});
+
+it('keeps response-key matching exact while stable-ordering checks ignore case', function (): void {
+    Schema::create('response_key_cache_case_sensitivity', function ($table): void {
+        $table->increments('ID');
+    });
+
+    $connection = DB::connection();
+    $tableColumns = new TableColumns;
+
+    expect($tableColumns->hasColumns($connection, 'response_key_cache_case_sensitivity', ['id']))
+        ->toBe(['id' => false])
+        ->and($tableColumns->hasColumn($connection, 'response_key_cache_case_sensitivity', 'id'))->toBeTrue();
+
+    $reverseTableColumns = new TableColumns;
+
+    expect($reverseTableColumns->hasColumn($connection, 'response_key_cache_case_sensitivity', 'id'))->toBeTrue()
+        ->and($reverseTableColumns->hasColumns($connection, 'response_key_cache_case_sensitivity', ['id']))
+        ->toBe(['id' => false]);
+});
+
+it('uses schema builders from custom connection implementations', function (): void {
+    $schemaBuilder = Mockery::mock(Illuminate\Database\Schema\Builder::class);
+    $schemaBuilder->shouldReceive('getColumnListing')
+        ->once()
+        ->with('custom_connection_users')
+        ->andReturn(['id', 'name']);
+
+    $connection = Mockery::mock(ConnectionInterface::class);
+    $connection->shouldReceive('getSchemaBuilder')->once()->andReturn($schemaBuilder);
+
+    $tableColumns = new TableColumns;
+
+    expect($tableColumns->hasColumns($connection, 'custom_connection_users', ['id', 'missing']))
+        ->toBe(['id' => true, 'missing' => false])
+        ->and($tableColumns->hasColumn($connection, 'custom_connection_users', 'name'))->toBeTrue();
+
+    $reverseSchemaBuilder = Mockery::mock(Illuminate\Database\Schema\Builder::class);
+    $reverseSchemaBuilder->shouldReceive('getColumnListing')
+        ->once()
+        ->with('custom_connection_users')
+        ->andReturn(['id', 'name']);
+
+    $reverseConnection = Mockery::mock(ConnectionInterface::class);
+    $reverseConnection->shouldReceive('getSchemaBuilder')->once()->andReturn($reverseSchemaBuilder);
+
+    $reverseTableColumns = new TableColumns;
+
+    expect($reverseTableColumns->hasColumn($reverseConnection, 'custom_connection_users', 'name'))->toBeTrue()
+        ->and($reverseTableColumns->hasColumns($reverseConnection, 'custom_connection_users', ['id']))
+        ->toBe(['id' => true]);
+});
+
+it('propagates database exceptions from response-key schema lookups', function (): void {
+    Schema::create('response_key_cache_users', function ($table): void {
+        $table->id();
+        $table->string('name');
+    });
+
+    $connection = DB::connection();
+    $grammar = Mockery::mock($connection->getSchemaGrammar())->makePartial();
+    $grammar->shouldReceive('compileColumns')
+        ->once()
+        ->andReturn('select * from missing_schema_metadata_table');
+    $connection->setSchemaGrammar($grammar);
+
+    $model = new class extends BaseModel
+    {
+        protected $table = 'response_key_cache_users';
+    };
+
+    try {
+        DataTable::query($model::query())
+            ->columns([Column::make('name')])
+            ->responseKey('id')
+            ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+        test()->fail('Expected the schema lookup exception to propagate.');
+    } catch (QueryException $exception) {
+        expect($exception->getPrevious())->toBeInstanceOf(PDOException::class);
+    }
 });
 
 it('includes multiple response keys via responseKeys() without exposing other undeclared attributes', function (): void {

@@ -35,6 +35,8 @@ final readonly class QueryProcessor
 
     private ValueComputer $valueComputer;
 
+    private TableColumns $tableColumns;
+
     /**
      * @param  array<int, Column>  $columns
      * @param  array<int, string>  $responseKeys
@@ -51,13 +53,14 @@ final readonly class QueryProcessor
         ?ValueComputer $valueComputer = null,
         ?TableColumns $tableColumns = null,
     ) {
+        $this->tableColumns = $tableColumns ?? new TableColumns;
         $this->registry = $registry ?? new ColumnRegistry($this->columns, $this->responseKeys);
         $this->relations = $relations ?? new RelationResolver;
         $this->searchApplier = $searchApplier ?? new SearchApplier($this->registry, $this->relations);
         $this->filterApplier = $filterApplier ?? new FilterApplier($this->registry, $this->relations, $this->searchApplier);
 
         if (! $sortApplier instanceof SortApplier) {
-            $stableOrdering = new StableOrdering(new Projection, $tableColumns ?? new TableColumns);
+            $stableOrdering = new StableOrdering(new Projection, $this->tableColumns);
             $this->sortApplier = new SortApplier($this->registry, $this->relations, $stableOrdering);
         } else {
             $this->sortApplier = $sortApplier;
@@ -82,7 +85,7 @@ final readonly class QueryProcessor
 
         $this->registry->validateRequest($request);
 
-        $this->registry->applyColumnFields($query);
+        $this->registry->applyColumnFields($query, $this->tableColumns);
         $this->relations->applyRelationLoads($query, $this->columns);
 
         $this->filterApplier->apply($query, $request);
