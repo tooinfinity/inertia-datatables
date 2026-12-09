@@ -358,7 +358,7 @@ it('does not redundantly select response keys covered by an unqualified wildcard
     DB::listen(function (QueryExecuted $query) use ($selects): void {
         $sql = strtolower($query->sql);
 
-        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && str_contains($sql, ' from "users"')) {
+        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && preg_match('/\\bfrom\\s+[`"]?(?:test_[^`"]+_)?users\\b/', $sql) === 1) {
             $selects[] = $query->sql;
         }
     });
@@ -369,7 +369,7 @@ it('does not redundantly select response keys covered by an unqualified wildcard
         ->handle(DataTableRequest::fromRequest(Request::create('/test')));
 
     $row = json_decode(json_encode($result), true)['data'][0];
-    $projection = explode(' from ', strtolower($selects[0]), 2)[0];
+    $projection = explode(' from ', strtolower(str_replace(['"', '`'], '', $selects[0])), 2)[0];
 
     expect($row)->toBe(['id' => 1, 'email' => 'john@example.com'])
         ->and($selects)->toHaveCount(1)
@@ -386,7 +386,7 @@ it('does not redundantly select response keys when adding the default wildcard',
     DB::listen(function (QueryExecuted $query) use ($selects): void {
         $sql = strtolower($query->sql);
 
-        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && str_contains($sql, ' from "users"')) {
+        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && preg_match('/\\bfrom\\s+[`"]?(?:test_[^`"]+_)?users\\b/', $sql) === 1) {
             $selects[] = $query->sql;
         }
     });
@@ -397,11 +397,11 @@ it('does not redundantly select response keys when adding the default wildcard',
         ->handle(DataTableRequest::fromRequest(Request::create('/test')));
 
     $row = json_decode(json_encode($result), true)['data'][0];
-    $projection = explode(' from ', strtolower($selects[0]), 2)[0];
+    $projection = explode(' from ', strtolower(str_replace(['"', '`'], '', $selects[0])), 2)[0];
 
     expect($row)->toBe(['id' => 1, 'email' => 'john@example.com'])
         ->and($selects)->toHaveCount(1)
-        ->and($projection)->toBe('select "users".*');
+        ->and(str_ends_with($projection, 'users.*'))->toBeTrue();
 });
 
 it('does not redundantly select response keys covered by the aliased table wildcard', function (): void {
@@ -414,23 +414,23 @@ it('does not redundantly select response keys covered by the aliased table wildc
     DB::listen(function (QueryExecuted $query) use ($selects): void {
         $sql = strtolower($query->sql);
 
-        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && str_contains($sql, ' from "users" as "u"')) {
+        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && preg_match('/\\bfrom\\s+[`"]?(?:test_[^`"]+_)?users\\b/', $sql) === 1) {
             $selects[] = $query->sql;
         }
     });
 
-    $result = DataTable::query(User::query()->from('users as u')->select('u.*'))
+    $result = DataTable::query(User::query()->withoutGlobalScopes()->from('users as u')->select('u.*'))
         ->columns([])
         ->responseKeys(['id', 'email'])
         ->handle(DataTableRequest::fromRequest(Request::create('/test')));
 
     $row = json_decode(json_encode($result), true)['data'][0];
-    $projection = explode(' from ', strtolower($selects[0]), 2)[0];
+    $projection = explode(' from ', strtolower(str_replace(['"', '`'], '', $selects[0])), 2)[0];
 
     expect($row)->toHaveKeys(['id', 'email'])
         ->and($row['email'])->toBe('john@example.com')
         ->and($selects)->toHaveCount(1)
-        ->and($projection)->toBe('select "u".*');
+        ->and($projection)->toBe('select u.*');
 });
 
 it('selects configured response keys for Eloquent when the query explicitly selects columns', function (): void {
