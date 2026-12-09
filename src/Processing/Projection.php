@@ -195,12 +195,16 @@ final readonly class Projection
 
     /**
      * Determine whether a projection selects every column of the base table.
+     *
+     * A quoted `"*"` is a string literal, not a column wildcard. Wildcard
+     * tokens are recognized before removing identifier quotes, so `"users".*`
+     * remains a qualified wildcard while `"*"` is not mistaken for one.
      */
     public function isBaseWildcard(string $projection, ?string $qualifier): bool
     {
-        $projection = $this->normalizeIdentifier($projection);
+        $trimmed = trim($projection);
 
-        if ($projection === '*') {
+        if ($trimmed === '*') {
             return true;
         }
 
@@ -208,7 +212,17 @@ final readonly class Projection
             return false;
         }
 
-        return $projection === strtolower($qualifier).'.*';
+        $suffix = '.*';
+
+        if (strlen($trimmed) > strlen($suffix)
+            && str_ends_with($trimmed, $suffix)
+        ) {
+            $table = trim(substr($trimmed, 0, -strlen($suffix)), '`"');
+
+            return strtolower($table) === strtolower($qualifier);
+        }
+
+        return false;
     }
 
     /**

@@ -33,6 +33,7 @@ beforeEach(function (): void {
 
 afterEach(function (): void {
     Schema::dropIfExists('users');
+    Schema::dropIfExists('posts');
     Schema::dropIfExists('response_key_cache_users');
     Schema::dropIfExists('response_key_cache_cross_method');
     Schema::dropIfExists('response_key_cache_case_sensitivity');
@@ -497,6 +498,60 @@ it('preserves a selected alias when adding response keys', function (bool $inclu
     'single response key' => false,
     'multiple response keys' => true,
 ]);
+
+it('keeps a response key when an explicit quoted-star projection is not a wildcard', function (): void {
+    DB::table('users')->insert([
+        'id' => 1,
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+        'password' => 'password',
+    ]);
+
+    // `"*"` is a string literal, not a column wildcard. The configured
+    // response key must still be selected.
+    $result = DataTable::query(DB::table('users')->selectRaw('"*" as marker'))
+        ->responseKey('id')
+        ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    $row = json_decode(json_encode($result), true)['data'][0];
+
+    expect($row)->toHaveKey('id')->and($row['id'])->toBe(1);
+});
+
+it('preserves the base-table response key when a joined wildcard collides', function (): void {
+    Schema::create('posts', function ($table): void {
+        $table->id();
+        $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+        $table->string('title');
+        $table->timestamps();
+    });
+
+    DB::table('users')->insert([
+        'id' => 7,
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+        'password' => 'password',
+    ]);
+
+    DB::table('posts')->insert([
+        'id' => 42,
+        'user_id' => 7,
+        'title' => 'Hello',
+    ]);
+
+    // An unqualified `*` pulls from every joined table, so the qualified
+    // response key must still be selected to disambiguate `id`.
+    $result = DataTable::query(DB::table('users')
+        ->join('posts', 'posts.user_id', '=', 'users.id')
+        ->select('*'))
+        ->columns([Column::make('name')])
+        ->responseKey('id')
+        ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    $row = json_decode(json_encode($result), true)['data'][0];
+
+    expect($row)->toHaveKey('id')->and($row['id'])->toBe(7);
+});
 
 it('preserves explicitly selected declared columns alongside response keys', function (): void {
     createUser([

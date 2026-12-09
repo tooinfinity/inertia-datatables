@@ -36,8 +36,15 @@ describe('Projection', function (): void {
         expect($projection->isBaseWildcard('*', 'users'))->toBeTrue();
         expect($projection->isBaseWildcard('users.*', 'users'))->toBeTrue();
         expect($projection->isBaseWildcard('`users`.*', 'users'))->toBeTrue();
+        expect($projection->isBaseWildcard('"users".*', 'users'))->toBeTrue();
         expect($projection->isBaseWildcard('posts.*', 'users'))->toBeFalse();
         expect($projection->isBaseWildcard('id', 'users'))->toBeFalse();
+    });
+
+    it('does not mistake a quoted star string literal for a wildcard', function () use ($projection): void {
+        expect($projection->isBaseWildcard('"*"', 'users'))->toBeFalse();
+        expect($projection->isBaseWildcard("'*'", 'users'))->toBeFalse();
+        expect($projection->isBaseWildcard('`*`', 'users'))->toBeFalse();
     });
 
     it('matches row keys', function () use ($projection): void {

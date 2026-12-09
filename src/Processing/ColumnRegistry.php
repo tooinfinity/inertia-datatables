@@ -150,6 +150,7 @@ final readonly class ColumnRegistry
         $projectionItems = $projection->items($queryBuilder);
         $selectedAliases = array_column($projectionItems, 'alias');
         $hasBaseWildcard = false;
+        $hasJoins = ($queryBuilder->joins ?? []) !== [];
 
         foreach ($projectionItems as $item) {
             if ($projection->isBaseWildcard($item['source'], $qualifier)) {
@@ -175,7 +176,11 @@ final readonly class ColumnRegistry
             }
 
             // Preserve values already selected under the requested output name.
-            if (in_array($responseKey, $selectedAliases, true) || $hasBaseWildcard) {
+            // With a join, an unqualified `*` pulls from every joined table, so
+            // keep the qualified response-key selection to disambiguate
+            // same-named columns. Only skip it for an unambiguous base-table
+            // wildcard.
+            if (in_array($responseKey, $selectedAliases, true) || ($hasBaseWildcard && ! $hasJoins)) {
                 continue;
             }
 
@@ -193,7 +198,7 @@ final readonly class ColumnRegistry
                 $hasBaseWildcard = true;
             }
 
-            if ($hasBaseWildcard) {
+            if ($hasBaseWildcard && ! $hasJoins) {
                 continue;
             }
 
