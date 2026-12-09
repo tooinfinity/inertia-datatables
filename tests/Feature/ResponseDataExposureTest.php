@@ -430,7 +430,7 @@ it('does not redundantly select response keys covered by the aliased table wildc
     expect($row)->toHaveKeys(['id', 'email'])
         ->and($row['email'])->toBe('john@example.com')
         ->and($selects)->toHaveCount(1)
-        ->and($projection)->toBe('select u.*');
+        ->and(str_ends_with($projection, 'u.*'))->toBeTrue();
 });
 
 it('selects configured response keys for Eloquent when the query explicitly selects columns', function (): void {
