@@ -348,6 +348,91 @@ it('includes multiple chained response keys for Query Builder without exposing o
         ->and($row)->not->toHaveKey('secret');
 });
 
+it('does not redundantly select response keys covered by an unqualified wildcard', function (): void {
+    createUser([
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+    ]);
+
+    $selects = new ArrayObject;
+    DB::listen(function (QueryExecuted $query) use ($selects): void {
+        $sql = strtolower($query->sql);
+
+        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && str_contains($sql, ' from "users"')) {
+            $selects[] = $query->sql;
+        }
+    });
+
+    $result = DataTable::query(DB::table('users')->select('*'))
+        ->columns([])
+        ->responseKeys(['id', 'email'])
+        ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    $row = json_decode(json_encode($result), true)['data'][0];
+    $projection = explode(' from ', strtolower($selects[0]), 2)[0];
+
+    expect($row)->toBe(['id' => 1, 'email' => 'john@example.com'])
+        ->and($selects)->toHaveCount(1)
+        ->and($projection)->toBe('select *');
+});
+
+it('does not redundantly select response keys when adding the default wildcard', function (): void {
+    createUser([
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+    ]);
+
+    $selects = new ArrayObject;
+    DB::listen(function (QueryExecuted $query) use ($selects): void {
+        $sql = strtolower($query->sql);
+
+        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && str_contains($sql, ' from "users"')) {
+            $selects[] = $query->sql;
+        }
+    });
+
+    $result = DataTable::query(User::query())
+        ->columns([])
+        ->responseKeys(['id', 'email'])
+        ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    $row = json_decode(json_encode($result), true)['data'][0];
+    $projection = explode(' from ', strtolower($selects[0]), 2)[0];
+
+    expect($row)->toBe(['id' => 1, 'email' => 'john@example.com'])
+        ->and($selects)->toHaveCount(1)
+        ->and($projection)->toBe('select "users".*');
+});
+
+it('does not redundantly select response keys covered by the aliased table wildcard', function (): void {
+    createUser([
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+    ]);
+
+    $selects = new ArrayObject;
+    DB::listen(function (QueryExecuted $query) use ($selects): void {
+        $sql = strtolower($query->sql);
+
+        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && str_contains($sql, ' from "users" as "u"')) {
+            $selects[] = $query->sql;
+        }
+    });
+
+    $result = DataTable::query(User::query()->from('users as u')->select('u.*'))
+        ->columns([])
+        ->responseKeys(['id', 'email'])
+        ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    $row = json_decode(json_encode($result), true)['data'][0];
+    $projection = explode(' from ', strtolower($selects[0]), 2)[0];
+
+    expect($row)->toHaveKeys(['id', 'email'])
+        ->and($row['email'])->toBe('john@example.com')
+        ->and($selects)->toHaveCount(1)
+        ->and($projection)->toBe('select "u".*');
+});
+
 it('selects configured response keys for Eloquent when the query explicitly selects columns', function (): void {
     createUser([
         'name' => 'John Doe',

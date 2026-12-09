@@ -146,7 +146,19 @@ final readonly class ColumnRegistry
             return;
         }
 
-        $selectedAliases = array_column((new Projection)->items($queryBuilder), 'alias');
+        $projection = new Projection;
+        $projectionItems = $projection->items($queryBuilder);
+        $selectedAliases = array_column($projectionItems, 'alias');
+        $hasBaseWildcard = false;
+
+        foreach ($projectionItems as $item) {
+            if ($projection->isBaseWildcard($item['source'], $qualifier)) {
+                $hasBaseWildcard = true;
+
+                break;
+            }
+        }
+
         $databaseColumns = $query instanceof \Illuminate\Database\Eloquent\Builder
             ? $tableColumns->hasColumns(
                 $query->getModel()->getConnection(),
@@ -163,7 +175,7 @@ final readonly class ColumnRegistry
             }
 
             // Preserve values already selected under the requested output name.
-            if (in_array($responseKey, $selectedAliases, true)) {
+            if (in_array($responseKey, $selectedAliases, true) || $hasBaseWildcard) {
                 continue;
             }
 
@@ -178,6 +190,11 @@ final readonly class ColumnRegistry
 
             if ($queryBuilder->columns === null) {
                 $queryBuilder->select($qualifier !== null ? $qualifier.'.*' : '*');
+                $hasBaseWildcard = true;
+            }
+
+            if ($hasBaseWildcard) {
+                continue;
             }
 
             $queryBuilder->addSelect($qualifier !== null ? $qualifier.'.'.$responseKey : $responseKey);
