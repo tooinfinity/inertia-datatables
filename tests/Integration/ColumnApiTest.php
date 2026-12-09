@@ -523,6 +523,24 @@ describe('Column API: relationships', function (): void {
         );
     });
 
+    it('rejects morph to relationships before executing DataTable queries', function (): void {
+        $model = new class extends Illuminate\Database\Eloquent\Model
+        {
+            protected $table = 'posts';
+
+            public function commentable(): Illuminate\Database\Eloquent\Relations\MorphTo
+            {
+                return $this->morphTo();
+            }
+        };
+
+        assertInvalidRelationRejectedBeforeDataTableQueries(
+            $model->newQuery(),
+            'commentable',
+            'Only belongs to and has one relationships are supported.',
+        );
+    });
+
     it('rejects belongs to many relationships before executing DataTable queries', function (): void {
         $model = new class extends Illuminate\Database\Eloquent\Model
         {

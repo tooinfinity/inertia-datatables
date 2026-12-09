@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use ReflectionMethod;
@@ -83,6 +84,10 @@ final readonly class RelationResolver
     {
         $parent = $relation->getParent();
         $related = $relation->getRelated();
+
+        if ($relation instanceof MorphTo) {
+            throw InvalidColumnException::unsupportedRelation($column->name, $column->relation ?? '');
+        }
 
         if ($relation instanceof BelongsTo) {
             return new RelationLink(
