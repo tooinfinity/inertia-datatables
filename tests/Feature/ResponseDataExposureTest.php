@@ -32,6 +32,7 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
+    Schema::dropIfExists('posts');
     Schema::dropIfExists('users');
     Schema::dropIfExists('response_key_cache_users');
     Schema::dropIfExists('response_key_cache_cross_method');
@@ -348,6 +349,91 @@ it('includes multiple chained response keys for Query Builder without exposing o
         ->and($row)->not->toHaveKey('secret');
 });
 
+it('does not redundantly select response keys covered by an unqualified wildcard', function (): void {
+    createUser([
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+    ]);
+
+    $selects = new ArrayObject;
+    DB::listen(function (QueryExecuted $query) use ($selects): void {
+        $sql = strtolower($query->sql);
+
+        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && preg_match('/\\bfrom\\s+[`"]?(?:test_[^`"]+_)?users\\b/', $sql) === 1) {
+            $selects[] = $query->sql;
+        }
+    });
+
+    $result = DataTable::query(DB::table('users')->select('*'))
+        ->columns([])
+        ->responseKeys(['id', 'email'])
+        ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    $row = json_decode(json_encode($result), true)['data'][0];
+    $projection = explode(' from ', strtolower(str_replace(['"', '`'], '', $selects[0])), 2)[0];
+
+    expect($row)->toBe(['id' => 1, 'email' => 'john@example.com'])
+        ->and($selects)->toHaveCount(1)
+        ->and($projection)->toBe('select *');
+});
+
+it('does not redundantly select response keys when adding the default wildcard', function (): void {
+    createUser([
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+    ]);
+
+    $selects = new ArrayObject;
+    DB::listen(function (QueryExecuted $query) use ($selects): void {
+        $sql = strtolower($query->sql);
+
+        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && preg_match('/\\bfrom\\s+[`"]?(?:test_[^`"]+_)?users\\b/', $sql) === 1) {
+            $selects[] = $query->sql;
+        }
+    });
+
+    $result = DataTable::query(User::query())
+        ->columns([])
+        ->responseKeys(['id', 'email'])
+        ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    $row = json_decode(json_encode($result), true)['data'][0];
+    $projection = explode(' from ', strtolower(str_replace(['"', '`'], '', $selects[0])), 2)[0];
+
+    expect($row)->toBe(['id' => 1, 'email' => 'john@example.com'])
+        ->and($selects)->toHaveCount(1)
+        ->and(str_ends_with($projection, 'users.*'))->toBeTrue();
+});
+
+it('does not redundantly select response keys covered by the aliased table wildcard', function (): void {
+    createUser([
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+    ]);
+
+    $selects = new ArrayObject;
+    DB::listen(function (QueryExecuted $query) use ($selects): void {
+        $sql = strtolower($query->sql);
+
+        if (str_starts_with($sql, 'select') && ! str_contains($sql, 'count(*)') && preg_match('/\\bfrom\\s+[`"]?(?:test_[^`"]+_)?users\\b/', $sql) === 1) {
+            $selects[] = $query->sql;
+        }
+    });
+
+    $result = DataTable::query(User::query()->withoutGlobalScopes()->from('users as u')->select('u.*'))
+        ->columns([])
+        ->responseKeys(['id', 'email'])
+        ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    $row = json_decode(json_encode($result), true)['data'][0];
+    $projection = explode(' from ', strtolower(str_replace(['"', '`'], '', $selects[0])), 2)[0];
+
+    expect($row)->toHaveKeys(['id', 'email'])
+        ->and($row['email'])->toBe('john@example.com')
+        ->and($selects)->toHaveCount(1)
+        ->and(str_ends_with($projection, 'u.*'))->toBeTrue();
+});
+
 it('selects configured response keys for Eloquent when the query explicitly selects columns', function (): void {
     createUser([
         'name' => 'John Doe',
@@ -412,6 +498,60 @@ it('preserves a selected alias when adding response keys', function (bool $inclu
     'single response key' => false,
     'multiple response keys' => true,
 ]);
+
+it('keeps a response key when an explicit quoted-star projection is not a wildcard', function (): void {
+    DB::table('users')->insert([
+        'id' => 1,
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+        'password' => 'password',
+    ]);
+
+    // `"*"` is a string literal, not a column wildcard. The configured
+    // response key must still be selected.
+    $result = DataTable::query(DB::table('users')->selectRaw('"*" as marker'))
+        ->responseKey('id')
+        ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    $row = json_decode(json_encode($result), true)['data'][0];
+
+    expect($row)->toHaveKey('id')->and($row['id'])->toBe(1);
+})->skip(fn (): bool => app()->make('db')->connection()->getDriverName() !== 'sqlite', 'Quoted-star literal projection is only valid on SQLite.');
+
+it('preserves the base-table response key when a joined wildcard collides', function (): void {
+    Schema::create('posts', function ($table): void {
+        $table->id();
+        $table->foreignId('user_id')->constrained()->cascadeOnDelete();
+        $table->string('title');
+        $table->timestamps();
+    });
+
+    DB::table('users')->insert([
+        'id' => 7,
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+        'password' => 'password',
+    ]);
+
+    DB::table('posts')->insert([
+        'id' => 42,
+        'user_id' => 7,
+        'title' => 'Hello',
+    ]);
+
+    // An unqualified `*` pulls from every joined table, so the qualified
+    // response key must still be selected to disambiguate `id`.
+    $result = DataTable::query(DB::table('users')
+        ->join('posts', 'posts.user_id', '=', 'users.id')
+        ->select('*'))
+        ->columns([Column::make('name')])
+        ->responseKey('id')
+        ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    $row = json_decode(json_encode($result), true)['data'][0];
+
+    expect($row)->toHaveKey('id')->and($row['id'])->toBe(7);
+});
 
 it('preserves explicitly selected declared columns alongside response keys', function (): void {
     createUser([
