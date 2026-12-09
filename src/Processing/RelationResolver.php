@@ -12,9 +12,9 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use ReflectionMethod;
-use Throwable;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
+use TypeError;
 
 /**
  * Resolves Eloquent relationships, their metadata, and linkages for columns.
@@ -64,7 +64,7 @@ final readonly class RelationResolver
 
         try {
             $relation = Relation::noConstraints(fn (): mixed => $method->invoke($instance));
-        } catch (Throwable) {
+        } catch (TypeError) {
             throw InvalidColumnException::unknownRelation($column->name, $name);
         }
 
