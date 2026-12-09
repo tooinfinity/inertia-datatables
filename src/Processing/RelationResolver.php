@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasOne;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use ReflectionMethod;
@@ -54,7 +55,9 @@ final readonly class RelationResolver
 
         $method = new ReflectionMethod($instance, $name);
 
-        if (! $method->isPublic()) {
+        if (! $method->isPublic()
+            || ! is_callable([$instance, $name])
+            || $method->getNumberOfRequiredParameters() > 0) {
             throw InvalidColumnException::unknownRelation($column->name, $name);
         }
 
@@ -76,6 +79,10 @@ final readonly class RelationResolver
     {
         $parent = $relation->getParent();
         $related = $relation->getRelated();
+
+        if ($relation instanceof MorphTo) {
+            throw InvalidColumnException::unsupportedRelation($column->name, $column->relation ?? '');
+        }
 
         if ($relation instanceof BelongsTo) {
             return new RelationLink(
@@ -112,6 +119,30 @@ final readonly class RelationResolver
         }
 
         return $relation;
+    }
+
+    /**
+     * Validate every configured relation before the DataTable executes SQL.
+     *
+     * @template TQueryModel of Model
+     *
+     * @param  EloquentBuilder<TQueryModel>|QueryBuilder  $query
+     * @param  array<int, Column>  $columns
+     */
+    public function validateRelations(EloquentBuilder|QueryBuilder $query, array $columns): void
+    {
+        $validated = [];
+
+        foreach ($columns as $column) {
+            $name = $column->relation;
+
+            if ($name === null || isset($validated[$name])) {
+                continue;
+            }
+
+            $this->metadata($this->relationFor($this->eloquentQuery($query, $column), $column), $column);
+            $validated[$name] = true;
+        }
     }
 
     /**

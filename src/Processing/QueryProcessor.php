@@ -84,6 +84,7 @@ final readonly class QueryProcessor
         $query = clone $query;
 
         $this->registry->validateRequest($request);
+        $this->relations->validateRelations($query, $this->columns);
 
         $this->registry->applyColumnFields($query, $this->tableColumns);
         $this->relations->applyRelationLoads($query, $this->columns);
