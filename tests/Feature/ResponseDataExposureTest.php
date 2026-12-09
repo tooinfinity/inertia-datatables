@@ -32,8 +32,8 @@ beforeEach(function (): void {
 });
 
 afterEach(function (): void {
-    Schema::dropIfExists('users');
     Schema::dropIfExists('posts');
+    Schema::dropIfExists('users');
     Schema::dropIfExists('response_key_cache_users');
     Schema::dropIfExists('response_key_cache_cross_method');
     Schema::dropIfExists('response_key_cache_case_sensitivity');
@@ -516,7 +516,7 @@ it('keeps a response key when an explicit quoted-star projection is not a wildca
     $row = json_decode(json_encode($result), true)['data'][0];
 
     expect($row)->toHaveKey('id')->and($row['id'])->toBe(1);
-});
+})->skip(fn (): bool => app()->make('db')->connection()->getDriverName() !== 'sqlite', 'Quoted-star literal projection is only valid on SQLite.');
 
 it('preserves the base-table response key when a joined wildcard collides', function (): void {
     Schema::create('posts', function ($table): void {
