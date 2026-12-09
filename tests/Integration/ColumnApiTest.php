@@ -620,7 +620,35 @@ describe('Column API: relationships', function (): void {
             ->toThrow(RuntimeException::class, 'Relationship setup failed.');
     });
 
-    it('converts invalid relationship return types to package exceptions', function (): void {
+    it('propagates TypeErrors thrown inside relationship methods', function (): void {
+        $model = new class extends Illuminate\Database\Eloquent\Model
+        {
+            protected $table = 'posts';
+
+            public function brokenRelation(): Illuminate\Database\Eloquent\Relations\BelongsTo
+            {
+                $this->requiresString([]);
+
+                return $this->belongsTo(User::class);
+            }
+
+            private function requiresString(string $value): void
+            {
+                if ($value === 'trigger') {
+                    throw new RuntimeException('Unexpected value.');
+                }
+            }
+        };
+
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query($model->newQuery())
+            ->columns([
+                Column::make('relation_value')->relation('brokenRelation', 'name'),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(TypeError::class);
+    });
+
+    it('propagates TypeErrors from invalid declared relationship return types', function (): void {
         $model = new class extends Illuminate\Database\Eloquent\Model
         {
             protected $table = 'posts';
@@ -631,7 +659,12 @@ describe('Column API: relationships', function (): void {
             }
         };
 
-        assertInvalidRelationRejectedBeforeDataTableQueries($model->newQuery(), 'invalidReturnType');
+        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query($model->newQuery())
+            ->columns([
+                Column::make('relation_value')->relation('invalidReturnType', 'name'),
+            ])
+            ->handle(datatableRequest()))
+            ->toThrow(TypeError::class);
     });
 
     it('rejects relationship methods that require arguments before executing DataTable queries', function (): void {

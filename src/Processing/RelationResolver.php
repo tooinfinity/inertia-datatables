@@ -14,7 +14,6 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use ReflectionMethod;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
-use TypeError;
 
 /**
  * Resolves Eloquent relationships, their metadata, and linkages for columns.
@@ -62,11 +61,7 @@ final readonly class RelationResolver
             throw InvalidColumnException::unknownRelation($column->name, $name);
         }
 
-        try {
-            $relation = Relation::noConstraints(fn (): mixed => $method->invoke($instance));
-        } catch (TypeError) {
-            throw InvalidColumnException::unknownRelation($column->name, $name);
-        }
+        $relation = Relation::noConstraints(fn (): mixed => $method->invoke($instance));
 
         if (! $relation instanceof Relation) {
             throw InvalidColumnException::unknownRelation($column->name, $name);
