@@ -1089,10 +1089,10 @@ Column::make('status')
   "meta": {
     "current_page": 1,
     "per_page": 25,
-    "from": 1,
-    "to": 25,
-    "total": 100,
-    "last_page": 4
+    "from": null,
+    "to": null,
+    "total": 0,
+    "last_page": 1
   },
   "query": {
     "page": 1,
@@ -1111,13 +1111,22 @@ Column::make('status')
       "filterable": false,
       "hidden": false,
       "filter_type": null,
-      "filter_options": []
+      "filter_options": [],
+      "align": "left"
     }
   ],
   "config": {
     "debounce": 300,
     "max_sorts": 10,
-    "per_page_options": [10, 25, 50, 100]
+    "per_page_options": [10, 25, 50, 100],
+    "query_keys": {
+      "page": "page",
+      "per_page": "per_page",
+      "search": "search",
+      "searches": "searches",
+      "sort": "sort",
+      "filters": "filters"
+    }
   }
 }
 ```
