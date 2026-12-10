@@ -45,12 +45,10 @@ jobs:
           SHADCN_OUTPUT="$RUNNER_TEMP/shadcn-upstream"
           mkdir -p "$SHADCN_PROJECT" "$SHADCN_OUTPUT"
 
-          # The repository contains both bun.lock and package-lock.json. The shadcn
-          # CLI selects its package manager from the lockfile in its working
-          # directory, so running it at the repository root makes it invoke Bun
-          # even though this workflow installs dependencies with npm. Use a
-          # temporary npm project so CLI-installed dependencies never modify the
-          # repository's package.json or lockfiles.
+          # Use a temporary npm project so CLI-installed dependencies never
+          # modify the repository's package.json or package-lock.json. Keep this
+          # isolation even though npm is the repository's package manager: the
+          # CLI may update the target project's manifest or lockfile.
           cat <<'EOF' > "$SHADCN_PROJECT/package.json"
           {
             "name": "shadcn-upstream-proposal",
