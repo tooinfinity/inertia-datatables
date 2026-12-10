@@ -15,9 +15,7 @@ use WeakMap;
  *
  * The package uses these lookups to decide whether a row key can safely be
  * referenced in an ordering term. Results are cached per connection, so a
- * table is inspected at most once per request.
- *
- * @internal
+ * table is inspected at most once until its cache is cleared.
  */
 final class TableColumns
 {
@@ -28,6 +26,20 @@ final class TableColumns
 
     public function __construct()
     {
+        $this->cache = new WeakMap;
+    }
+
+    /**
+     * Clear cached schema metadata for a connection, or for all connections.
+     */
+    public function clear(?ConnectionInterface $connection = null): void
+    {
+        if ($connection instanceof ConnectionInterface) {
+            unset($this->cache[$connection]);
+
+            return;
+        }
+
         $this->cache = new WeakMap;
     }
 
