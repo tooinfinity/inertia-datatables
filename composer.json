@@ -119,10 +119,7 @@
         "laravel": {
             "providers": [
                 "TooInfinity\\InertiaDataTables\\InertiaDataTablesServiceProvider"
-            ],
-            "aliases": {
-                "InertiaDataTables": "TooInfinity\\InertiaDataTables\\Facades\\InertiaDataTables"
-            }
+            ]
         }
     },
     "config": {

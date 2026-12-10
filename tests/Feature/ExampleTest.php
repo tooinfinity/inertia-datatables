@@ -13,7 +13,7 @@ use TooInfinity\InertiaDataTables\Exceptions\InvalidFilterException;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
 use TooInfinity\InertiaDataTables\Filtering\Filter;
 use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
-use TooInfinity\InertiaDataTables\InertiaDataTables;
+use TooInfinity\InertiaDataTables\Processing\TableColumns;
 use TooInfinity\InertiaDataTables\Searching\Search;
 use TooInfinity\InertiaDataTables\Searching\SearchCollection;
 use TooInfinity\InertiaDataTables\Sorting\Sort;
@@ -36,17 +36,14 @@ afterEach(function (): void {
     Schema::dropIfExists('users');
 });
 
-it('resolves the singleton', function (): void {
-    expect(app(InertiaDataTables::class))->toBeInstanceOf(InertiaDataTables::class);
-});
-
-it('returns the same instance from the container', function (): void {
-    expect(app(InertiaDataTables::class))->toBe(app(InertiaDataTables::class));
-});
-
 it('merges the package config', function (): void {
     expect(config('inertia-datatables.default_per_page'))->toBe(25);
     expect(config('inertia-datatables.max_per_page'))->toBe(100);
+});
+
+it('registers the services used by DataTable', function (): void {
+    expect(app(TableColumns::class))->toBe(app(TableColumns::class))
+        ->and(app(DataTableRequest::class))->toBeInstanceOf(DataTableRequest::class);
 });
 
 it('creates a DataTable from query', function (): void {
