@@ -120,6 +120,10 @@ To opt out of the package's request handling, set `handle_exceptions` to `false`
 
 ## Backend Usage
 
+### Migrating from the service or Facade
+
+The `InertiaDataTables` service class, `Facades\InertiaDataTables` facade, and Composer's `InertiaDataTables` alias have been removed. Remove their imports and references, and replace calls to `InertiaDataTables::query($query)` with `DataTable::query($query)`. The facade alias is no longer registered by Composer.
+
 ### With Eloquent Builder
 
 ```php
