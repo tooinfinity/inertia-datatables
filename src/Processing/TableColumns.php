@@ -14,8 +14,9 @@ use WeakMap;
  * Cached column lookups for database tables.
  *
  * The package uses these lookups to decide whether a row key can safely be
- * referenced in an ordering term. Results are cached per connection, so a
- * table is inspected at most once until its cache is cleared.
+ * referenced in an ordering term. Column-existence results are cached per
+ * connection until cleared. A lookup for a previously unseen column can
+ * inspect the table again.
  */
 final class TableColumns
 {
