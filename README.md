@@ -460,6 +460,27 @@ $users = DataTable::query(User::query())
 
 > **Warning:** `->exposeAll()` restores the legacy behavior and can disclose undeclared attributes. Prefer declaring the required fields or configuring a single response key.
 
+### Schema Metadata Cache
+
+The package caches database column listings in memory per connection. This avoids
+repeating schema lookups during normal operation. Long-running workers such as
+Octane and queue workers can retain those results after a schema change, and the
+package cannot detect external schema changes automatically. Clear cached metadata
+after changing a schema at runtime:
+
+```php
+use Illuminate\Support\Facades\DB;
+use TooInfinity\InertiaDataTables\Processing\TableColumns;
+
+// Clear metadata for the default connection.
+app(TableColumns::class)->clear(DB::connection());
+
+// Or clear metadata for every connection.
+app(TableColumns::class)->clear();
+```
+
+The next lookup inspects the database schema again.
+
 ### Hidden Columns
 
 The `->hidden()` option marks a column as hidden in the **UI only**. It does **not** restrict API access:

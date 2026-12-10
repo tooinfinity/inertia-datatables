@@ -226,6 +226,69 @@ it('shares schema lookup cache entries between single and batched column checks'
         ->and($schemaLookups)->toHaveCount(2);
 });
 
+it('clears cached schema metadata for one connection', function (): void {
+    $columns = ['id'];
+    $schemaBuilder = Mockery::mock(Illuminate\Database\Schema\Builder::class);
+    $schemaBuilder->shouldReceive('getColumnListing')
+        ->twice()
+        ->with('cache_lifecycle_users')
+        ->andReturnUsing(function () use (&$columns): array {
+            return $columns;
+        });
+    $connection = Mockery::mock(ConnectionInterface::class);
+    $connection->shouldReceive('getSchemaBuilder')->twice()->andReturn($schemaBuilder);
+    $tableColumns = new TableColumns;
+
+    expect($tableColumns->hasColumn($connection, 'cache_lifecycle_users', 'name'))->toBeFalse()
+        ->and($tableColumns->hasColumn($connection, 'cache_lifecycle_users', 'name'))->toBeFalse();
+
+    $columns[] = 'name';
+    $tableColumns->clear($connection);
+
+    expect($tableColumns->hasColumn($connection, 'cache_lifecycle_users', 'name'))->toBeTrue();
+});
+
+it('clears all cached schema metadata and safely clears an empty cache', function (): void {
+    $columns = ['id'];
+    $schemaBuilder = Mockery::mock(Illuminate\Database\Schema\Builder::class);
+    $schemaBuilder->shouldReceive('getColumnListing')
+        ->twice()
+        ->with('cache_lifecycle_users')
+        ->andReturnUsing(function () use (&$columns): array {
+            return $columns;
+        });
+    $connection = Mockery::mock(ConnectionInterface::class);
+    $connection->shouldReceive('getSchemaBuilder')->twice()->andReturn($schemaBuilder);
+    $tableColumns = new TableColumns;
+
+    $tableColumns->clear();
+    expect($tableColumns->hasColumn($connection, 'cache_lifecycle_users', 'name'))->toBeFalse();
+
+    $columns[] = 'name';
+    $tableColumns->clear();
+
+    expect($tableColumns->hasColumn($connection, 'cache_lifecycle_users', 'name'))->toBeTrue();
+});
+
+it('keeps other connections cached when clearing one connection', function (): void {
+    $firstSchemaBuilder = Mockery::mock(Illuminate\Database\Schema\Builder::class);
+    $firstSchemaBuilder->shouldReceive('getColumnListing')->once()->with('cache_lifecycle_users')->andReturn(['id']);
+    $firstConnection = Mockery::mock(ConnectionInterface::class);
+    $firstConnection->shouldReceive('getSchemaBuilder')->once()->andReturn($firstSchemaBuilder);
+
+    $secondSchemaBuilder = Mockery::mock(Illuminate\Database\Schema\Builder::class);
+    $secondSchemaBuilder->shouldReceive('getColumnListing')->once()->with('cache_lifecycle_users')->andReturn(['id']);
+    $secondConnection = Mockery::mock(ConnectionInterface::class);
+    $secondConnection->shouldReceive('getSchemaBuilder')->once()->andReturn($secondSchemaBuilder);
+
+    $tableColumns = new TableColumns;
+    $tableColumns->hasColumn($firstConnection, 'cache_lifecycle_users', 'name');
+    $tableColumns->hasColumn($secondConnection, 'cache_lifecycle_users', 'name');
+    $tableColumns->clear($firstConnection);
+
+    expect($tableColumns->hasColumn($secondConnection, 'cache_lifecycle_users', 'name'))->toBeFalse();
+});
+
 it('keeps response-key matching exact while stable-ordering checks ignore case', function (): void {
     Schema::create('response_key_cache_case_sensitivity', function ($table): void {
         $table->increments('ID');
