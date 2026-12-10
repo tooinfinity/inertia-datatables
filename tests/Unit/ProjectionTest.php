@@ -104,6 +104,7 @@ describe('Projection', function (): void {
             ['my_schema.users as u', 'u', 'my_schema.users'],
             ['`my_schema`.`users`', 'users', '`my_schema`.`users`'],
             ['"my_schema"."users"', 'users', '"my_schema"."users"'],
+            ['"my_schema"."users" as "u"', 'u', 'my_schema.users'],
         ];
 
         foreach ($tables as [$from, $qualifier, $baseTable]) {
