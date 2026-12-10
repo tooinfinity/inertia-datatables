@@ -225,6 +225,22 @@ describe('Column API: database fields', function (): void {
         expect($row->custom_field)->toBe('draft');
     });
 
+    it('preserves configured fields on schema-qualified aliased tables', function (): void {
+        createPost('Schema-qualified post', 'Ada Lovelace');
+
+        $result = DataTable::query(DB::table('main.posts as p'))
+            ->columns([
+                Column::make('title'),
+                Column::make('custom_field')->field('p.status as custom_field'),
+            ])
+            ->handle(datatableRequest());
+
+        $row = $result->toArray()['data'][0];
+
+        expect($row->title)->toBe('Schema-qualified post');
+        expect($row->custom_field)->toBe('draft');
+    });
+
     it('preserves ordinary columns when the from clause is a subquery expression', function (): void {
         createPost('Subquery post', 'Ada Lovelace');
 

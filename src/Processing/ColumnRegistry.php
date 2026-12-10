@@ -128,7 +128,8 @@ final readonly class ColumnRegistry
     public function applyColumnFields(\Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder $query, TableColumns $tableColumns): void
     {
         $queryBuilder = $query instanceof \Illuminate\Database\Eloquent\Builder ? $query->getQuery() : $query;
-        $qualifier = $this->tableQualifier($queryBuilder->from);
+        $projection = new Projection;
+        $qualifier = $projection->tableQualifier($queryBuilder);
 
         foreach ($this->columns as $column) {
             if ($column->field === null || $column->relation !== null || $column->value !== null) {
@@ -146,7 +147,6 @@ final readonly class ColumnRegistry
             return;
         }
 
-        $projection = new Projection;
         $projectionItems = $projection->items($queryBuilder);
         $selectedAliases = array_column($projectionItems, 'alias');
         $hasBaseWildcard = false;
@@ -204,43 +204,6 @@ final readonly class ColumnRegistry
 
             $queryBuilder->addSelect($qualifier !== null ? $qualifier.'.'.$responseKey : $responseKey);
         }
-    }
-
-    /**
-     * Resolve the active table qualifier or alias used by the query.
-     */
-    public function tableQualifier(mixed $from): ?string
-    {
-        if (! is_string($from)) {
-            return null;
-        }
-
-        $from = trim($from);
-
-        if ($from === '') {
-            return null;
-        }
-
-        if (preg_match('/^(.*?)\s+(?:as\s+)?([^\s]+)$/i', $from, $matches) === 1) {
-            return trim($matches[2], '`"');
-        }
-
-        $segments = explode('.', $from);
-        $table = $segments[array_key_last($segments)];
-
-        return trim($table, '`"');
-    }
-
-    /**
-     * The table every column can be selected from (null when aliased or non-string).
-     */
-    public function plainTable(mixed $from): ?string
-    {
-        if (! is_string($from) || $this->hasAlias($from)) {
-            return null;
-        }
-
-        return $from;
     }
 
     /**

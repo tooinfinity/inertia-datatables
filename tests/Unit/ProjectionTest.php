@@ -93,13 +93,26 @@ describe('Projection', function (): void {
     });
 
     it('resolves table qualifiers and base tables', function () use ($projection): void {
-        $queryWithAlias = DB::table('users as u');
-        expect($projection->tableQualifier($queryWithAlias))->toBe('u');
-        expect($projection->baseTable($queryWithAlias->from))->toBe('users');
+        $tables = [
+            ['users', 'users', 'users'],
+            ['users as u', 'u', 'users'],
+            ['`users`', 'users', '`users`'],
+            ['"users"', 'users', '"users"'],
+            ['`users` as `u`', 'u', 'users'],
+            ['"users" as "u"', 'u', 'users'],
+            ['my_schema.users', 'users', 'my_schema.users'],
+            ['my_schema.users as u', 'u', 'my_schema.users'],
+            ['`my_schema`.`users`', 'users', '`my_schema`.`users`'],
+            ['"my_schema"."users"', 'users', '"my_schema"."users"'],
+        ];
 
-        $queryWithoutAlias = DB::table('my_schema.users');
-        expect($projection->tableQualifier($queryWithoutAlias))->toBe('users');
-        expect($projection->baseTable($queryWithoutAlias->from))->toBe('my_schema.users');
+        foreach ($tables as [$from, $qualifier, $baseTable]) {
+            $query = DB::table($from);
+
+            expect($projection->tableQualifier($query))->toBe($qualifier)
+                ->and($projection->baseTable($query->from))->toBe($baseTable);
+        }
+
         expect($projection->tableName('my_schema.users'))->toBe('users');
         expect($projection->sameTable('users', 'my_schema.users'))->toBeTrue();
     });
