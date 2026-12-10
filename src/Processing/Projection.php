@@ -379,7 +379,9 @@ final readonly class Projection
         }
 
         if (preg_match('/^(.*?)\s+(?:as\s+)?([^\s]+)$/i', $from, $matches) === 1) {
-            return trim($matches[1], '`"');
+            $segments = explode('.', trim($matches[1]));
+
+            return implode('.', array_map(static fn (string $segment): string => trim($segment, '`"'), $segments));
         }
 
         return $from;
