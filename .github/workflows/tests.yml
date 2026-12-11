@@ -51,7 +51,7 @@ jobs:
       matrix:
         # Keep every PHP/Laravel pair on stable dependencies. Exercise the
         # lowest-dependency resolver at the oldest and newest compatibility
-        # boundaries, plus one representative Windows environment.
+        # boundaries, plus serial and parallel coverage on Windows.
         include:
           - os: ubuntu-latest
             php: 8.3
@@ -98,8 +98,15 @@ jobs:
             laravel: 13.*
             testbench: 11.*
             stability: prefer-stable
+            test-mode: serial
+          - os: windows-latest
+            php: 8.4
+            laravel: 13.*
+            testbench: 11.*
+            stability: prefer-stable
+            test-mode: parallel
 
-    name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.os }}
+    name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.os }} - ${{ matrix.test-mode || 'parallel' }}
 
     steps:
       - name: Checkout code
@@ -130,12 +137,12 @@ jobs:
         if: matrix.php == 8.4 && matrix.laravel == '13.*' && matrix.stability == 'prefer-stable' && runner.os == 'Linux'
         run: composer rector:check
 
-      - name: Test Suite
-        if: runner.os != 'Windows'
+      - name: Test Suite (Parallel)
+        if: runner.os != 'Windows' || matrix.test-mode == 'parallel'
         run: composer test:unit
 
-      - name: Test Suite (Windows)
-        if: runner.os == 'Windows'
+      - name: Test Suite (Serial)
+        if: matrix.test-mode == 'serial'
         run: vendor/bin/pest
 
       - name: Test Suite (Type Coverage)
