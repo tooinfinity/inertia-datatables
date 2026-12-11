@@ -147,7 +147,7 @@ jobs:
         with:
           name: php-statement-coverage
           path: build/coverage
-          if-no-files-found: warn
+          if-no-files-found: error
 
       - name: Test Suite (Serial)
         if: matrix.test-mode == 'serial'

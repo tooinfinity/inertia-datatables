@@ -133,7 +133,10 @@ describe('StableOrdering', function (): void {
 
         $orderedGroups = DB::table('users')->groupBy('name', 'email')->orderBy('name');
         $stableOrdering->apply($orderedGroups);
-        expect($orderedGroups->orders)->toHaveCount(2);
+        expect($orderedGroups->orders)->toBe([
+            ['column' => 'name', 'direction' => 'asc'],
+            ['column' => 'email', 'direction' => 'asc'],
+        ]);
     });
 
     it('skips unsupported distinct forms and aggregate-only Eloquent queries', function () use ($stableOrdering): void {
