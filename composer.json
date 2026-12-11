@@ -98,6 +98,9 @@
         "test:types": [
             "vendor/bin/pest --type-coverage --min=100"
         ],
+        "test:coverage": [
+            "vendor/bin/pest --coverage --min=100 --coverage-html=build/coverage"
+        ],
         "test:unit": [
             "vendor/bin/pest --parallel"
         ],

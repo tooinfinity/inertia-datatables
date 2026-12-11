@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\DB;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTable;
+use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
 
 function tableProperty(DataTable $table, string $property): mixed
 {
@@ -14,6 +15,28 @@ function tableProperty(DataTable $table, string $property): mixed
 }
 
 describe('DataTable', function (): void {
+    it('validates a default sort configured before its sortable columns', function (): void {
+        $table = DataTable::query(DB::table('users'))
+            ->defaultSort('name', 'asc')
+            ->columns([Column::make('name')->sortable()]);
+
+        expect(tableProperty($table, 'defaultSortColumn'))->toBe('name');
+    });
+
+    it('rejects a default sort when its column is not declared', function (): void {
+        expect(fn (): DataTable => DataTable::query(DB::table('users'))
+            ->defaultSort('missing')
+            ->columns([Column::make('name')->sortable()]))
+            ->toThrow(InvalidSortException::class);
+    });
+
+    it('rejects a default sort when its column is not sortable', function (): void {
+        expect(fn (): DataTable => DataTable::query(DB::table('users'))
+            ->defaultSort('name')
+            ->columns([Column::make('name')]))
+            ->toThrow(InvalidSortException::class);
+    });
+
     it('applies configuration when the condition is truthy', function (): void {
         $table = DataTable::query(DB::table('users'));
 

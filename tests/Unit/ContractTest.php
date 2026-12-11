@@ -237,6 +237,45 @@ it('validates query namespace names and rejects configured parameter collisions'
         ->toThrow(InvalidArgumentException::class);
 });
 
+it('serializes and exposes all configured query keys', function (): void {
+    $config = new QueryConfig(
+        page: 'p',
+        perPage: 'pp',
+        search: 'q',
+        searches: 'se',
+        sort: 's',
+        filters: 'fi',
+        maxSearchLength: 12,
+        maxFilterValueLength: 13,
+        maxFilterValues: 14,
+        maxSorts: 15,
+        maxFilters: 16,
+        maxSearches: 17,
+    );
+
+    expect($config->toQueryKeys())->toBe([
+        'page' => 'p', 'per_page' => 'pp', 'search' => 'q', 'searches' => 'se', 'sort' => 's', 'filters' => 'fi',
+    ])->and($config->toArray())->toBe([
+        'page' => 'p', 'per_page' => 'pp', 'search' => 'q', 'searches' => 'se', 'sort' => 's', 'filters' => 'fi',
+        'max_search_length' => 12, 'max_filter_value_length' => 13, 'max_filter_values' => 14,
+        'max_sorts' => 15, 'max_filters' => 16, 'max_searches' => 17,
+    ]);
+});
+
+it('rejects invalid query and validation configuration values', function (string $path, mixed $value): void {
+    config()->set($path, $value);
+
+    expect(fn (): QueryConfig => QueryConfig::fromConfig())->toThrow(InvalidArgumentException::class);
+})->with([
+    ['inertia-datatables.query.page', ''],
+    ['inertia-datatables.validation.max_search_length', 0],
+    ['inertia-datatables.validation.max_filter_value_length', 0],
+    ['inertia-datatables.validation.max_filter_values', 0],
+    ['inertia-datatables.validation.max_sorts', 0],
+    ['inertia-datatables.validation.max_filters', 0],
+    ['inertia-datatables.validation.max_searches', 0],
+]);
+
 it('serializes DataTableRequest to array correctly', function (): void {
     $request = Request::create('/test?page=2&per_page=10&search=john&sort=-name&searches[name]=john&filters[status]=active');
     $dataTableRequest = DataTableRequest::fromRequest($request);

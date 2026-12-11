@@ -51,7 +51,7 @@ jobs:
       matrix:
         # Keep every PHP/Laravel pair on stable dependencies. Exercise the
         # lowest-dependency resolver at the oldest and newest compatibility
-        # boundaries, plus serial and parallel coverage on Windows.
+        # boundaries, plus serial coverage on Windows.
         include:
           - os: ubuntu-latest
             php: 8.3
@@ -78,6 +78,7 @@ jobs:
             laravel: 13.*
             testbench: 11.*
             stability: prefer-stable
+            coverage: pcov
           - os: ubuntu-latest
             php: 8.5
             laravel: 12.*
@@ -99,12 +100,6 @@ jobs:
             testbench: 11.*
             stability: prefer-stable
             test-mode: serial
-          - os: windows-latest
-            php: 8.4
-            laravel: 13.*
-            testbench: 11.*
-            stability: prefer-stable
-            test-mode: parallel
 
     name: P${{ matrix.php }} - L${{ matrix.laravel }} - ${{ matrix.stability }} - ${{ matrix.os }} - ${{ matrix.test-mode || 'parallel' }}
 
@@ -116,6 +111,7 @@ jobs:
         uses: ./.github/actions/setup-php
         with:
           php-version: ${{ matrix.php }}
+          coverage: ${{ matrix.coverage || 'none' }}
 
       - name: Install dependencies
         run: |
@@ -138,8 +134,20 @@ jobs:
         run: composer rector:check
 
       - name: Test Suite (Parallel)
-        if: runner.os != 'Windows' || matrix.test-mode == 'parallel'
+        if: matrix.coverage != 'pcov' && (runner.os != 'Windows' || matrix.test-mode == 'parallel')
         run: composer test:unit
+
+      - name: Test Suite (Coverage)
+        if: matrix.coverage == 'pcov'
+        run: composer test:coverage
+
+      - name: Upload PHP coverage report
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always() && matrix.coverage == 'pcov'
+        with:
+          name: php-statement-coverage
+          path: build/coverage
+          if-no-files-found: error
 
       - name: Test Suite (Serial)
         if: matrix.test-mode == 'serial'

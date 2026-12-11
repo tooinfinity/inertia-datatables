@@ -118,6 +118,49 @@ describe('Projection', function (): void {
         expect($projection->sameTable('users', 'my_schema.users'))->toBeTrue();
     });
 
+    it('handles escaped and doubled quote characters when splitting projections', function () use ($projection): void {
+        $escaped = 'name = "a\\",b", id';
+        $doubled = 'name = "a""b,c", id';
+
+        expect($projection->splitList($escaped))->toHaveCount(2)
+            ->and($projection->splitList($doubled))->toHaveCount(2);
+    });
+
+    it('handles missing table qualifiers and mismatched grouping columns', function () use ($projection): void {
+        expect($projection->isBaseWildcard('users.*', null))->toBeFalse()
+            ->and($projection->matchesGroup('users.name', 'users.status', 'users'))->toBeFalse()
+            ->and($projection->tableQualifier(DB::query()->fromRaw('users')))->toBeNull()
+            ->and($projection->tableQualifier(DB::query()->from('')))->toBeNull()
+            ->and($projection->baseTable(new stdClass))->toBeNull()
+            ->and($projection->baseTable(''))->toBeNull();
+    });
+
+    it('resolves projected row keys and grouping columns', function () use ($projection): void {
+        $allColumns = DB::table('users');
+        $aliasedKey = DB::table('users')->selectRaw('users.id as user_key');
+        $noKey = DB::table('users')->select('name');
+        $wildcard = DB::table('users')->select('users.*');
+
+        expect($projection->findProjectedKey($allColumns, 'id', 'users', 'users.id'))
+            ->toBe(['column' => 'users.id', 'equivalents' => ['users.id', 'id']])
+            ->and($projection->findProjectedKey($aliasedKey, 'id', 'users', 'users.id')['column'])->toBe('user_key')
+            ->and($projection->findProjectedKey($noKey, 'id', 'users', 'users.id'))->toBeNull()
+            ->and($projection->findProjectedKey($wildcard, 'id', 'users', 'users.id')['column'])->toBe('users.id')
+            ->and($projection->findProjectedKeyOutput($allColumns, 'id', 'users'))->toBe('id')
+            ->and($projection->findProjectedKeyOutput($wildcard, 'id', 'users'))->toBe('id')
+            ->and($projection->findProjectedKeyOutput($aliasedKey, 'id', 'users'))->toBe('user_key')
+            ->and($projection->findProjectedKeyOutput($noKey, 'id', 'users'))->toBeNull()
+            ->and($projection->findProjectedGroup(DB::table('users')->select('users.*'), 'users.status', 'users'))
+            ->toBe(['column' => 'users.status', 'equivalents' => ['users.status']])
+            ->and($projection->findProjectedGroup(DB::table('users')->select('name'), 'status', 'users'))->toBeNull();
+    });
+
+    it('returns false when an aggregate projection contains no parsed items', function () use ($projection): void {
+        $query = DB::table('users')->selectRaw('');
+
+        expect($projection->isAggregateOnly($query))->toBeFalse();
+    });
+
     it('does not split commas inside SQL comments', function () use ($projection): void {
         $sql = 'title /* note, id, end */, id';
         $items = $projection->splitList($sql);
