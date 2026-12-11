@@ -13,7 +13,7 @@ This repository is a Laravel package (`tooinfinity/inertia-datatables`): server-
 
 ## Frontend
 
-- Install JS deps: `bun install` (or `npm install`)
+- Install JS deps: `npm ci`
 - Build frontend: `composer build` (runs `tsc && vite build`, output to `dist/`)
 
 ## Before commit or push
@@ -35,7 +35,7 @@ CI verifies that `public/r` artifacts are up to date with registry source, so an
 ## File boundaries
 
 - Never commit `dist/`, `build/`, `vendor/`, `node_modules/`, `.idea/`, `.phpunit.cache` (all gitignored).
-- Don't touch `composer.lock` / `package-lock.json` / `bun.lock` unless a dependency change is intended.
+- Don't touch `composer.lock` / `package-lock.json` unless a dependency change is intended.
 - Follow conventional commits (see `.commitlintrc.json`).
 - Any new top-level directory or file must either be added to `.gitattributes` `export-ignore` (if not runtime package code) or be added to the expected entry list in `tests/Feature/ComposerArchiveTest.php`. `git archive HEAD` must match that list exactly, or `ComposerArchiveTest` fails.
 

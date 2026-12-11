@@ -24,7 +24,7 @@ Clone your fork, then install the dev dependencies:
 
 ```bash
 composer install
-bun install
+npm ci
 ```
 
 ## Lint
