@@ -300,7 +300,6 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
     enableRowSelection,
     onRowSelectionChange,
 }: DataTableOptions<TData>) {
-    const mountedRef = useRef(false);
     const debounceTimersRef = useRef<Record<string, ReturnType<typeof setTimeout>>>({});
     const sortingRef = useRef<SortingState>([]);
     const warnedPropRef = useRef<string | null>(null);
@@ -1136,10 +1135,6 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
             }
         };
     }, [queryKey, url]);
-
-    if (!mountedRef.current) {
-        mountedRef.current = true;
-    }
 
     const handleResetFilters = useCallback(() => {
         Object.values(debounceTimersRef.current).forEach((timer) => clearTimeout(timer));

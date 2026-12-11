@@ -27,6 +27,7 @@
 /docs               export-ignore
 /package.json       export-ignore
 /package-lock.json  export-ignore
+/bun.lock           export-ignore
 /eslint.config.js   export-ignore
 /vite.config.ts     export-ignore
 /vitest.compiler.config.ts   export-ignore

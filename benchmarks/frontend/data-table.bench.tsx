@@ -1,5 +1,5 @@
 import { cleanup, render } from '@testing-library/react';
-import { afterEach, bench, describe } from 'vitest';
+import { afterEach, describe, test } from 'vitest';
 import { DataTable } from '../../registry/data-table/components/data-table/data-table';
 import { formatCellValue } from '../../registry/data-table/components/data-table/cell-formatters';
 import type {
@@ -87,26 +87,32 @@ const yieldToEventLoop = () => new Promise<void>((resolve) => setImmediate(resol
 describe('DataTable render', () => {
     afterEach(yieldToEventLoop);
 
-    bench('25 rows', () => {
-        render(<DataTable data={response25} />);
-        cleanup();
+    test('25 rows', async ({ bench }) => {
+        await bench('25 rows', () => {
+            render(<DataTable data={response25} />);
+            cleanup();
+        }).run();
     });
 
-    bench('100 rows', () => {
-        render(<DataTable data={response100} />);
-        cleanup();
+    test('100 rows', async ({ bench }) => {
+        await bench('100 rows', () => {
+            render(<DataTable data={response100} />);
+            cleanup();
+        }).run();
     });
 
-    bench('100 rows with row selection and actions', () => {
-        render(
-            <DataTable
-                data={response100}
-                enableRowSelection
-                rowKey={(row) => String(row.id)}
-                actions={({ row }) => <button type="button">Edit {String(row.id)}</button>}
-            />
-        );
-        cleanup();
+    test('100 rows with row selection and actions', async ({ bench }) => {
+        await bench('100 rows with row selection and actions', () => {
+            render(
+                <DataTable
+                    data={response100}
+                    enableRowSelection
+                    rowKey={(row) => String(row.id)}
+                    actions={({ row }) => <button type="button">Edit {String(row.id)}</button>}
+                />
+            );
+            cleanup();
+        }).run();
     });
 });
 
@@ -115,9 +121,11 @@ const cellValues: unknown[] = makeRows(100).flatMap((row) => Object.values(row))
 describe('formatCellValue', () => {
     afterEach(yieldToEventLoop);
 
-    bench('700 mixed cell values', () => {
-        for (const value of cellValues) {
-            formatCellValue(value);
-        }
+    test('700 mixed cell values', async ({ bench }) => {
+        await bench('700 mixed cell values', () => {
+            for (const value of cellValues) {
+                formatCellValue(value);
+            }
+        }).run();
     });
 });
