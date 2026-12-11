@@ -86,6 +86,20 @@ describe('FilterCollection', function (): void {
         expect($collection->getValue('role'))->toBeNull();
     });
 
+    it('is iterable and reports when it contains filters', function (): void {
+        $filters = [Filter::make('status', 'active'), Filter::make('role', 'admin')];
+        $collection = FilterCollection::make($filters);
+        $iterated = [];
+
+        foreach ($collection as $filter) {
+            $iterated[] = $filter;
+        }
+
+        expect($collection->isNotEmpty())->toBeTrue()
+            ->and($iterated)->toBe($filters)
+            ->and($collection->limit(2))->toBe($collection);
+    });
+
     it('limits collection size', function (): void {
         $filters = [
             Filter::make('a', '1'),

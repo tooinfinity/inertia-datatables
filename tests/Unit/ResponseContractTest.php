@@ -153,6 +153,24 @@ it('validates pagination configuration when processing an explicit request', fun
         ->toThrow(InvalidArgumentException::class, 'per_page_options must not exceed max_per_page');
 });
 
+it('preserves Query Builder rows when exposeAll is enabled', function (): void {
+    DB::table('users')->insert([
+        'name' => 'John Doe',
+        'email' => 'john@example.com',
+        'password' => 'password',
+        'status' => 'active',
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    $result = DataTable::query(DB::table('users'))
+        ->exposeAll()
+        ->handle(DataTableRequest::fromRequest(Request::create('/test')));
+
+    expect($result->toArray()['data'][0])
+        ->toMatchObject(['name' => 'John Doe', 'password' => 'password']);
+});
+
 it('returns deterministic JSON response structure with QueryBuilder', function (): void {
     DB::table('users')->insert([
         'name' => 'John Doe',

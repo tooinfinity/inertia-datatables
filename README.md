@@ -1249,6 +1249,12 @@ The package uses portable SQL constructs where possible, but search, filtering a
 composer test
 ```
 
+The CI suite enforces **100% PHP statement (executable-line) coverage** for package source under `src/`. Coverage runs on the canonical PHP 8.4 / Laravel 13 CI job, and its HTML report is uploaded as the `php-statement-coverage` artifact. Coverage is not repeated across the full compatibility matrix. To generate the same report locally, enable PCOV or Xdebug and run:
+
+```bash
+composer test:coverage
+```
+
 ### Databases
 
 The test suite runs against SQLite by default. Point it at another driver with the standard Laravel environment variables:

@@ -102,6 +102,33 @@ describe('SearchCollection', function (): void {
         expect($collection->has('email'))->toBeFalse();
     });
 
+    it('parses bracket searches only when their key and value are valid strings', function (): void {
+        $request = Request::create('/test', 'GET', [
+            'search[name]' => ['nested'],
+            'search[empty]' => '',
+            'search[valid]' => 'term',
+        ]);
+
+        $collection = SearchCollection::fromRequest($request, 'search');
+
+        expect($collection->count())->toBe(1)
+            ->and($collection->get('valid')?->value)->toBe('term');
+    });
+
+    it('is iterable and reports when it contains searches', function (): void {
+        $searches = [Search::make('name', 'john')];
+        $collection = SearchCollection::make($searches);
+        $iterated = [];
+
+        foreach ($collection as $search) {
+            $iterated[] = $search;
+        }
+
+        expect($collection->isNotEmpty())->toBeTrue()
+            ->and($iterated)->toBe($searches)
+            ->and($collection->limit(1))->toBe($collection);
+    });
+
     it('limits collection size', function (): void {
         $searches = [
             Search::make('a', '1'),
