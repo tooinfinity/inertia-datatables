@@ -32,6 +32,17 @@ jobs:
       - name: Run frontend tests
         run: npm run typecheck && npm test
 
+      - name: Validate registry
+        run: npm run registry:validate
+
+      - name: Rebuild registry artifacts
+        run: npm run registry:build
+
+      - name: Verify generated artifacts are up to date
+        run: |
+          git diff --exit-code public/r
+          test -z "$(git ls-files --others --exclude-standard -- public/r)"
+
   tests:
     runs-on: ${{ matrix.os }}
 
