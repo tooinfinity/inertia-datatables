@@ -28,7 +28,7 @@ abstract class InvalidDataTableException extends InvalidArgumentException
 
         $message = $this->getMessage();
 
-        if (! $request->expectsJson() && $request->hasHeader('X-Inertia')) {
+        if (! $request->expectsJson() && $request->hasHeader('X-Inertia') && $request->hasSession()) {
             return back()->withErrors([
                 'query' => [$message],
             ]);
