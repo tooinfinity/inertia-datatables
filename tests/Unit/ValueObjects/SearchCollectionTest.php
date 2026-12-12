@@ -7,12 +7,15 @@ use TooInfinity\InertiaDataTables\Searching\Search;
 use TooInfinity\InertiaDataTables\Searching\SearchCollection;
 
 describe('SearchCollection', function (): void {
-    it('creates empty collection', function (): void {
+    it('creates empty collection with consistent native and serialized representations', function (): void {
         $collection = SearchCollection::make();
 
-        expect($collection->count())->toBe(0);
-        expect($collection->isEmpty())->toBeTrue();
-        expect($collection->all())->toBe([]);
+        expect(count($collection))->toBe(0)
+            ->and($collection->isEmpty())->toBeTrue()
+            ->and($collection->all())->toBe([])
+            ->and($collection->toArray())->toBe([])
+            ->and($collection->jsonSerialize())->toBe([])
+            ->and(json_decode(json_encode($collection), true))->toBe([]);
     });
 
     it('creates collection with searches', function (): void {
@@ -172,10 +175,13 @@ describe('SearchCollection', function (): void {
         ]);
     });
 
-    it('implements JsonSerializable', function (): void {
+    it('implements JsonSerializable consistently with its array representation', function (): void {
         $searches = [Search::make('name', 'john')];
         $collection = SearchCollection::make($searches);
+        $array = $collection->toArray();
 
-        expect(json_encode($collection))->toBe('[{"column":"name","value":"john"}]');
+        expect(count($collection))->toBe(1)
+            ->and($collection->jsonSerialize())->toBe($array)
+            ->and(json_decode(json_encode($collection), true))->toBe($array);
     });
 });

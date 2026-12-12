@@ -6,12 +6,15 @@ use TooInfinity\InertiaDataTables\Sorting\Sort;
 use TooInfinity\InertiaDataTables\Sorting\SortCollection;
 
 describe('SortCollection', function (): void {
-    it('creates empty collection', function (): void {
+    it('creates empty collection with consistent native and serialized representations', function (): void {
         $collection = SortCollection::make();
 
-        expect($collection->count())->toBe(0);
-        expect($collection->isEmpty())->toBeTrue();
-        expect($collection->all())->toBe([]);
+        expect(count($collection))->toBe(0)
+            ->and($collection->isEmpty())->toBeTrue()
+            ->and($collection->all())->toBe([])
+            ->and($collection->toArray())->toBe([])
+            ->and($collection->jsonSerialize())->toBe([])
+            ->and(json_decode(json_encode($collection), true))->toBe([]);
     });
 
     it('creates collection with sorts', function (): void {
@@ -179,15 +182,20 @@ describe('SortCollection', function (): void {
         expect(json_encode($collection))->toBe('[{"column":"name","direction":"asc"}]');
     });
 
-    it('implements IteratorAggregate', function (): void {
+    it('implements IteratorAggregate and serializes consistently with its array representation', function (): void {
         $sorts = [Sort::make('name'), Sort::make('email')];
         $collection = SortCollection::make($sorts);
-
         $iterated = [];
+
         foreach ($collection as $sort) {
             $iterated[] = $sort->column;
         }
 
-        expect($iterated)->toBe(['name', 'email']);
+        $array = $collection->toArray();
+
+        expect($iterated)->toBe(['name', 'email'])
+            ->and(count($collection))->toBe(2)
+            ->and($collection->jsonSerialize())->toBe($array)
+            ->and(json_decode(json_encode($collection), true))->toBe($array);
     });
 });
