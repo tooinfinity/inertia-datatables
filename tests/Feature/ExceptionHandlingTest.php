@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Http\Request;
+use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
 use TooInfinity\InertiaDataTables\Column;
@@ -54,9 +56,11 @@ it('renders invalid request parameters as unprocessable validation errors', func
 ]);
 
 it('redirects Inertia requests back with validation errors', function (): void {
-    makeTestRoute('/inertia-exception-handling', [
-        Column::make('name')->searchable()->sortable(),
-    ]);
+    Route::middleware(StartSession::class)->group(function (): void {
+        makeTestRoute('/inertia-exception-handling', [
+            Column::make('name')->searchable()->sortable(),
+        ]);
+    });
 
     $response = $this
         ->withHeaders([
@@ -69,6 +73,37 @@ it('redirects Inertia requests back with validation errors', function (): void {
     $response->assertSessionHasErrors('query');
     expect(session('errors')->first('query'))
         ->toBe('Column [unknown_column] is not sortable.');
+});
+
+it('returns JSON for stateless Inertia requests without reporting request errors', function (): void {
+    Log::spy();
+
+    $hasSession = null;
+
+    Route::get('/stateless-inertia-exception-handling', function (Request $request) use (&$hasSession) {
+        $hasSession = $request->hasSession();
+
+        return response()->json(
+            DataTable::query(User::query())
+                ->columns([Column::make('name')->searchable()->sortable()])
+                ->handle(DataTableRequest::fromRequest($request))
+                ->toArray()
+        );
+    })->name('test.stateless-inertia-exception-handling');
+
+    $response = $this
+        ->withHeaders(['X-Inertia' => 'true'])
+        ->get('/stateless-inertia-exception-handling?sort=unknown_column');
+
+    expect($hasSession)->toBeFalse();
+
+    $response->assertUnprocessable();
+    $response->assertJsonPath('message', 'Column [unknown_column] is not sortable.');
+    $response->assertJsonPath('errors.query.0', 'Column [unknown_column] is not sortable.');
+
+    Log::shouldNotHaveReceived('error');
+    Log::shouldNotHaveReceived('critical');
+    Log::shouldNotHaveReceived('emergency');
 });
 
 it('does not report invalid request parameters as server errors', function (): void {
@@ -96,6 +131,19 @@ it('allows package exception handling to be disabled', function (): void {
 
     $this->getJson('/exception-handling-disabled?sort=unknown_column')
         ->assertStatus(500);
+
+    Log::shouldHaveReceived('error');
+});
+
+it('renders and reports unmarked exceptions through Laravel', function (): void {
+    Log::spy();
+
+    Route::get('/developer-exception', function (): void {
+        throw InvalidSortException::invalidDirection('sideways');
+    });
+
+    $this->getJson('/developer-exception')
+        ->assertInternalServerError();
 
     Log::shouldHaveReceived('error');
 });
@@ -144,10 +192,12 @@ describe('malformed filter input', function (): void {
     ]);
 
     it('redirects Inertia requests back with validation errors for malformed filters', function (string $query, string $message): void {
-        makeTestRoute('/inertia-malformed-filter', [
-            Column::make('name')->searchable()->sortable(),
-            Column::make('status')->filterable()->sortable(),
-        ]);
+        Route::middleware(StartSession::class)->group(function (): void {
+            makeTestRoute('/inertia-malformed-filter', [
+                Column::make('name')->searchable()->sortable(),
+                Column::make('status')->filterable()->sortable(),
+            ]);
+        });
 
         $response = $this
             ->withHeaders([
@@ -230,7 +280,9 @@ describe('non-scalar array filter item', function (): void {
     });
 
     it('redirects Inertia requests back with validation errors', function () use ($handle, $message): void {
-        Route::get('/non-scalar-filter-item-inertia', $handle)->name('test.non-scalar-filter-item-inertia');
+        Route::middleware(StartSession::class)
+            ->get('/non-scalar-filter-item-inertia', $handle)
+            ->name('test.non-scalar-filter-item-inertia');
 
         $response = $this
             ->withHeaders([
