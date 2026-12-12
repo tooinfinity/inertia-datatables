@@ -182,6 +182,7 @@ describe('SearchCollection', function (): void {
 
         expect(count($collection))->toBe(1)
             ->and($collection->jsonSerialize())->toBe($array)
+            ->and(json_encode($collection))->toBe('[{"column":"name","value":"john"}]')
             ->and(json_decode(json_encode($collection), true))->toBe($array);
     });
 });

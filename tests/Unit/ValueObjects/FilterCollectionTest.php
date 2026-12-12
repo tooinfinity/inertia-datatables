@@ -167,6 +167,7 @@ describe('FilterCollection', function (): void {
 
         expect(count($collection))->toBe(1)
             ->and($collection->jsonSerialize())->toBe($array)
+            ->and(json_encode($collection))->toBe('[{"column":"status","value":"active"}]')
             ->and(json_decode(json_encode($collection), true))->toBe($array);
     });
 });
