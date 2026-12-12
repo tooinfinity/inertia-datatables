@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use TooInfinity\InertiaDataTables\Column;
+use TooInfinity\InertiaDataTables\ColumnFilterType;
 
 enum TestPostStatus: string
 {
@@ -83,6 +84,15 @@ describe('Column', function (): void {
     it('allows every supported filter type', function (): void {
         foreach (['text', 'select', 'multi_select', 'boolean'] as $type) {
             expect(Column::make('status')->filterType($type)->filterType)->toBe($type);
+        }
+    });
+
+    it('accepts filter type enum cases and serializes their string values', function (): void {
+        foreach (ColumnFilterType::cases() as $type) {
+            $column = Column::make('status')->filterType($type);
+
+            expect($column->filterType)->toBe($type->value);
+            expect($column->toArray()['filter_type'])->toBe($type->value);
         }
     });
 

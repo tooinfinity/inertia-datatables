@@ -78,15 +78,23 @@ final readonly class Column implements JsonSerializable
      *
      * @throws InvalidArgumentException When the filter type is not supported.
      */
-    public function filterType(string $type): self
+    public function filterType(string|ColumnFilterType $type): self
     {
-        if (! in_array($type, ['text', 'select', 'multi_select', 'boolean'], true)) {
+        $value = $type instanceof ColumnFilterType ? $type->value : $type;
+        $supportedTypes = array_map(
+            static fn (ColumnFilterType $filterType): string => $filterType->value,
+            ColumnFilterType::cases(),
+        );
+
+        if (! in_array($value, $supportedTypes, true)) {
+            $supportedTypesMessage = "'".implode("', '", $supportedTypes)."'";
+
             throw new InvalidArgumentException(
-                "Filter type [{$type}] is not supported. Supported filter types are 'text', 'select', 'multi_select' and 'boolean'.",
+                "Filter type [{$value}] is not supported. Supported filter types are {$supportedTypesMessage}.",
             );
         }
 
-        return $this->with(['filterType' => $type]);
+        return $this->with(['filterType' => $value]);
     }
 
     /**

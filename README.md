@@ -499,6 +499,15 @@ The `->hidden()` option marks a column as hidden in the **UI only**. It does **n
 | `multi_select` | Predefined options, multiple values | Checkbox list (multiple selections) |
 | `boolean` | True/false values | Yes/No checkboxes |
 
+Use the `ColumnFilterType` enum for type-safe configuration; string values remain
+supported for backward compatibility:
+
+```php
+use TooInfinity\InertiaDataTables\ColumnFilterType;
+
+Column::make('status')->filterType(ColumnFilterType::MultiSelect);
+```
+
 #### `->filterEnum()` — Backed enum select options
 
 When an Eloquent attribute is cast to a PHP `BackedEnum`, use `->filterEnum()`
