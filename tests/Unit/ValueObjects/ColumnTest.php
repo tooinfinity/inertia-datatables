@@ -80,11 +80,20 @@ describe('Column', function (): void {
         expect($column->filterable)->toBeTrue();
     });
 
-    it('allows setting filter type', function (): void {
-        $column = Column::make('status')->filterable()->filterType('select');
-
-        expect($column->filterType)->toBe('select');
+    it('allows every supported filter type', function (): void {
+        foreach (['text', 'select', 'multi_select', 'boolean'] as $type) {
+            expect(Column::make('status')->filterType($type)->filterType)->toBe($type);
+        }
     });
+
+    it('defaults to a null filter type when none is configured', function (): void {
+        expect(Column::make('status')->filterType)->toBeNull();
+    });
+
+    it('rejects unsupported filter types immediately', function (string $type): void {
+        expect(fn (): mixed => Column::make('status')->filterType($type))
+            ->toThrow(InvalidArgumentException::class, "Filter type [{$type}] is not supported");
+    })->with(['unsupported', '', 'checkbox']);
 
     it('allows setting filter options', function (): void {
         $options = [
