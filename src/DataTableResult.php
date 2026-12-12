@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace TooInfinity\InertiaDataTables;
 
+use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Support\Arrayable;
 use Illuminate\Database\Eloquent\Model;
@@ -16,8 +17,8 @@ use JsonSerializable;
  */
 final readonly class DataTableResult implements Arrayable, JsonSerializable
 {
-    /** @var array<int, T> */
-    private array $data;
+    /** @var DataTableResultLazyValue<array<int, T>> */
+    private DataTableResultLazyValue $projectedData;
 
     /**
      * @param  LengthAwarePaginator<array-key, T>  $paginator
@@ -36,7 +37,7 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
         private array $responseKeys = [],
         private array $computedValues = [],
     ) {
-        $this->data = $this->projectData();
+        $this->projectedData = new DataTableResultLazyValue;
     }
 
     /**
@@ -51,7 +52,7 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
     public function jsonSerialize(): array
     {
         return [
-            'data' => $this->data,
+            'data' => $this->responseData(),
             'meta' => [
                 'current_page' => $this->paginator->currentPage(),
                 'per_page' => $this->paginator->perPage(),
@@ -78,6 +79,14 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
     public function toArray(): array
     {
         return $this->jsonSerialize();
+    }
+
+    /**
+     * @return array<int, T>
+     */
+    private function responseData(): array
+    {
+        return $this->projectedData->get(fn (): array => $this->projectData());
     }
 
     /**
@@ -206,5 +215,32 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
         }
 
         return $projected;
+    }
+}
+
+/**
+ * @template T
+ *
+ * @internal
+ */
+final class DataTableResultLazyValue
+{
+    /** @var T */
+    private mixed $value;
+
+    private bool $resolved = false;
+
+    /**
+     * @param  Closure(): T  $resolver
+     * @return T
+     */
+    public function get(Closure $resolver): mixed
+    {
+        if (! $this->resolved) {
+            $this->value = $resolver();
+            $this->resolved = true;
+        }
+
+        return $this->value;
     }
 }
