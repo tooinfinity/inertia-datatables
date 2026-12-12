@@ -73,9 +73,28 @@ final readonly class Column implements JsonSerializable
         return $this->with(['filterable' => $value]);
     }
 
-    public function filterType(string $type): self
+    /**
+     * Set the column's filter type.
+     *
+     * @throws InvalidArgumentException When the filter type is not supported.
+     */
+    public function filterType(string|ColumnFilterType $type): self
     {
-        return $this->with(['filterType' => $type]);
+        $value = $type instanceof ColumnFilterType ? $type->value : $type;
+        $supportedTypes = array_map(
+            static fn (ColumnFilterType $filterType): string => $filterType->value,
+            ColumnFilterType::cases(),
+        );
+
+        if (! in_array($value, $supportedTypes, true)) {
+            $supportedTypesMessage = "'".implode("', '", $supportedTypes)."'";
+
+            throw new InvalidArgumentException(
+                "Filter type [{$value}] is not supported. Supported filter types are {$supportedTypesMessage}.",
+            );
+        }
+
+        return $this->with(['filterType' => $value]);
     }
 
     /**
