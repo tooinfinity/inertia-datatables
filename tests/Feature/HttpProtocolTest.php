@@ -2,10 +2,18 @@
 
 declare(strict_types=1);
 
+use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTable;
+use TooInfinity\InertiaDataTables\DataTableRequest;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
+use TooInfinity\InertiaDataTables\Filtering\Filter;
+use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
+use TooInfinity\InertiaDataTables\Searching\Search;
+use TooInfinity\InertiaDataTables\Searching\SearchCollection;
+use TooInfinity\InertiaDataTables\Sorting\Sort;
+use TooInfinity\InertiaDataTables\Sorting\SortCollection;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {
@@ -65,6 +73,44 @@ it('handles all namespaced query parameters through the table builder', function
         ->and($response->json('query.sort.0.direction'))->toBe('desc')
         ->and($response->json('query.searches.0.value'))->toBe('example.com')
         ->and($response->json('query.filters.0.value'))->toBe(['active']);
+});
+
+it('uses an explicit request unchanged when a query namespace is configured', function (): void {
+    createUser(['name' => 'Alice Example', 'email' => 'alice@example.com', 'status' => 'active']);
+    createUser(['name' => 'Bob Example', 'email' => 'bob@example.com', 'status' => 'active']);
+    createUser(['name' => 'Zara Example', 'email' => 'zara@example.com', 'status' => 'active']);
+
+    $explicitRequest = new DataTableRequest(
+        page: 2,
+        perPage: 1,
+        search: '',
+        sorts: new SortCollection([new Sort('name', 'desc')]),
+        searches: new SearchCollection([new Search('email', 'example.com')]),
+        filters: new FilterCollection([new Filter('status', 'active')]),
+    );
+
+    Route::get('/test-users-explicit-namespaced', fn () => response()->json(DataTable::query(User::query())
+        ->columns([
+            Column::make('name')->searchable()->sortable(),
+            Column::make('email')->searchable(),
+            Column::make('status')->filterable(),
+        ])
+        ->queryKey('users')
+        ->handle($explicitRequest)
+        ->toArray()));
+
+    $response = $this->get('/test-users-explicit-namespaced?page=1&per_page=25&search=Zara&sort=name&users[page]=1&users[per_page]=25&users[search]=Zara&users[sort]=name&users[searches][email]=missing&users[filters][status]=pending');
+
+    $response->assertOk();
+    expect($response->json('meta.current_page'))->toBe(2)
+        ->and($response->json('meta.per_page'))->toBe(1)
+        ->and($response->json('data.0.name'))->toBe('Bob Example')
+        ->and($response->json('query.page'))->toBe(2)
+        ->and($response->json('query.per_page'))->toBe(1)
+        ->and($response->json('query.search'))->toBe('')
+        ->and($response->json('query.sort.0.direction'))->toBe('desc')
+        ->and($response->json('query.searches.0.value'))->toBe('example.com')
+        ->and($response->json('query.filters.0.value'))->toBe('active');
 });
 
 it('handles global search via query parameter', function (): void {

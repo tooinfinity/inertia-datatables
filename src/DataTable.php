@@ -198,6 +198,11 @@ final readonly class DataTable
     }
 
     /**
+     * Process the table using an explicit request, or parse the current HTTP request.
+     *
+     * An explicitly supplied DataTableRequest takes precedence over queryKey(); queryKey()
+     * only namespaces HTTP query parsing and does not modify or reparse explicit requests.
+     *
      * @return DataTableResult<TModel>
      */
     public function handle(?DataTableRequest $request = null): DataTableResult

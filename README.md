@@ -663,8 +663,11 @@ table without `queryKey` continues to use the existing flat parameters, so
 existing single-table URLs remain unchanged. Keyed and unkeyed tables can
 coexist. A key namespaces query state, not an endpoint: set the same key on the matching
 backend builder and frontend component, and use a distinct key for each
-independent table even when tables target different endpoints. Explicit `url`
-values and `dataPropName` partial reloads continue to work as before.
+independent table even when tables target different endpoints. On the backend,
+`queryKey()` namespaces HTTP query parsing only. If you pass an explicit
+`DataTableRequest` to `handle($request)`, that request is used unchanged; query
+parameters in the namespace are not merged into or reparsed over it. Explicit
+`url` values and `dataPropName` partial reloads continue to work as before.
 
 ## Frontend Usage
 
