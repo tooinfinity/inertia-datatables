@@ -237,11 +237,13 @@ describe('Column', function (): void {
         ]);
     });
 
-    it('implements JsonSerializable', function (): void {
+    it('implements JsonSerializable consistently with its array representation', function (): void {
         $column = Column::make('name')->searchable();
+        $array = $column->toArray();
 
-        expect($column)->toBeInstanceOf(JsonSerializable::class);
-        expect(json_encode($column))->toContain('"searchable":true');
+        expect($column)->toBeInstanceOf(JsonSerializable::class)
+            ->and($column->jsonSerialize())->toBe($array)
+            ->and(json_decode(json_encode($column), true))->toBe($array);
     });
 
     it('each fluent method returns new instance (immutability)', function (): void {

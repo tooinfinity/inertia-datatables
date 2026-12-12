@@ -7,12 +7,15 @@ use TooInfinity\InertiaDataTables\Filtering\Filter;
 use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
 
 describe('FilterCollection', function (): void {
-    it('creates empty collection', function (): void {
+    it('creates empty collection with consistent native and serialized representations', function (): void {
         $collection = FilterCollection::make();
 
-        expect($collection->count())->toBe(0);
-        expect($collection->isEmpty())->toBeTrue();
-        expect($collection->all())->toBe([]);
+        expect(count($collection))->toBe(0)
+            ->and($collection->isEmpty())->toBeTrue()
+            ->and($collection->all())->toBe([])
+            ->and($collection->toArray())->toBe([])
+            ->and($collection->jsonSerialize())->toBe([])
+            ->and(json_decode(json_encode($collection), true))->toBe([]);
     });
 
     it('creates collection with filters', function (): void {
@@ -157,10 +160,14 @@ describe('FilterCollection', function (): void {
         ]);
     });
 
-    it('implements JsonSerializable', function (): void {
+    it('implements JsonSerializable consistently with its array representation', function (): void {
         $filters = [Filter::make('status', 'active')];
         $collection = FilterCollection::make($filters);
+        $array = $collection->toArray();
 
-        expect(json_encode($collection))->toBe('[{"column":"status","value":"active"}]');
+        expect(count($collection))->toBe(1)
+            ->and($collection->jsonSerialize())->toBe($array)
+            ->and(json_encode($collection))->toBe('[{"column":"status","value":"active"}]')
+            ->and(json_decode(json_encode($collection), true))->toBe($array);
     });
 });
