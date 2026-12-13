@@ -278,6 +278,104 @@ describe('Stable pagination', function (): void {
             ->and($internalSortKeys)->toBeEmpty();
     });
 
+    it('does not project a relation sort when a distinct source has no table qualifier', function (): void {
+        $user = UserFactory::new()->create(['name' => 'Alice']);
+        DB::table('accounts')->insert(['user_id' => $user->id, 'label' => 'Primary']);
+
+        $queries = captureOrderedQueries();
+
+        $result = DataTable::query(
+            StablePaginationUser::query()
+                ->from(DB::raw('users'))
+                ->select('users.*')
+                ->distinct(),
+        )
+            ->columns([
+                Column::make('name'),
+                Column::make('account_label')->relation('account', 'label')->sortable(),
+            ])
+            ->handle(stablePaginationRequest(
+                1,
+                25,
+                new SortCollection([Sort::make('account_label', 'asc')]),
+            ));
+
+        expect($result->paginator->total())->toBe(1)
+            ->and($queries)->not->toBeEmpty()
+            ->and(normalizedSql($queries[0]))->toContain('order by (select');
+    });
+
+    it('does not project a relation sort when a distinct projection omits the model key', function (): void {
+        $user = UserFactory::new()->create(['name' => 'Alice']);
+        DB::table('accounts')->insert(['user_id' => $user->id, 'label' => 'Primary']);
+
+        $queries = captureOrderedQueries();
+
+        $result = DataTable::query(
+            StablePaginationUser::query()
+                ->select('users.name')
+                ->distinct(),
+        )
+            ->columns([
+                Column::make('name'),
+                Column::make('account_label')->relation('account', 'label')->sortable(),
+            ])
+            ->handle(stablePaginationRequest(
+                1,
+                25,
+                new SortCollection([Sort::make('account_label', 'asc')]),
+            ));
+
+        expect($result->paginator->total())->toBe(1)
+            ->and($queries)->not->toBeEmpty()
+            ->and(normalizedSql($queries[0]))->toContain('order by (select')
+            ->and(normalizedSql($queries[0]))->not->toContain('__inertia_datatables_sort_');
+    });
+
+    it('avoids a projected relation-sort alias collision', function (): void {
+        $users = [
+            UserFactory::new()->create(['name' => 'Charlie']),
+            UserFactory::new()->create(['name' => 'Alpha']),
+        ];
+
+        foreach ($users as $index => $user) {
+            DB::table('accounts')->insert([
+                'user_id' => $user->id,
+                'label' => ['Charlie', 'Alpha'][$index],
+            ]);
+        }
+
+        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+        $sortAlias = $baseAlias.'_1';
+        $queries = captureOrderedQueries();
+
+        $result = DataTable::query(
+            StablePaginationUser::query()
+                ->select('users.*')
+                ->selectRaw('1 as '.$baseAlias)
+                ->distinct(),
+        )
+            ->exposeAll()
+            ->columns([
+                Column::make('name'),
+                Column::make('account_label')->relation('account', 'label')->sortable(),
+            ])
+            ->handle(stablePaginationRequest(
+                1,
+                25,
+                new SortCollection([Sort::make('account_label', 'asc')]),
+            ));
+
+        $names = array_map(fn (StablePaginationUser $user): string => $user->name, $result->paginator->items());
+        $serializedAttributes = $result->toArray()['data'][0]->toArray();
+
+        expect($names)->toBe(['Alpha', 'Charlie'])
+            ->and($queries)->not->toBeEmpty()
+            ->and(normalizedSql($queries[0]))->toContain('order by '.$sortAlias.' asc')
+            ->and(array_key_exists($baseAlias, $serializedAttributes))->toBeTrue()
+            ->and(array_key_exists($sortAlias, $serializedAttributes))->toBeFalse();
+    });
+
     it('keeps relation-sorted union rows complete and ordered', function (): void {
         $users = [
             UserFactory::new()->create(['name' => 'Charlie', 'status' => 'active']),
