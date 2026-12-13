@@ -24,7 +24,7 @@ final readonly class Projection
      */
     public function items(QueryBuilder $queryBuilder): array
     {
-        $columns = $queryBuilder->columns;
+        $columns = QueryBuilderState::columns($queryBuilder);
 
         if ($columns === null) {
             return [];
@@ -296,7 +296,7 @@ final readonly class Projection
      */
     public function isAggregateOnly(QueryBuilder $queryBuilder): bool
     {
-        $columns = $queryBuilder->columns;
+        $columns = QueryBuilderState::columns($queryBuilder);
 
         if ($columns === null || $columns === []) {
             return false;
@@ -341,7 +341,7 @@ final readonly class Projection
      */
     public function tableQualifier(QueryBuilder $queryBuilder): ?string
     {
-        $from = $queryBuilder->from;
+        $from = QueryBuilderState::from($queryBuilder);
 
         if (! is_string($from)) {
             return null;
@@ -417,7 +417,7 @@ final readonly class Projection
         ?string $qualifier,
         string $wildcardKey,
     ): ?array {
-        $columns = $queryBuilder->columns;
+        $columns = QueryBuilderState::columns($queryBuilder);
 
         if ($columns === null) {
             return $this->tiebreakerCandidate($wildcardKey, $keyName, $qualifier);
@@ -448,7 +448,7 @@ final readonly class Projection
         string $keyName,
         ?string $qualifier,
     ): ?string {
-        $columns = $queryBuilder->columns;
+        $columns = QueryBuilderState::columns($queryBuilder);
 
         if ($columns === null) {
             return $keyName;
