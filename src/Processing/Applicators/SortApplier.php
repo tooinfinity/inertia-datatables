@@ -13,6 +13,7 @@ use TooInfinity\InertiaDataTables\DataTableRequest;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
 use TooInfinity\InertiaDataTables\Processing\ColumnRegistry;
 use TooInfinity\InertiaDataTables\Processing\Projection;
+use TooInfinity\InertiaDataTables\Processing\QueryBuilderState;
 use TooInfinity\InertiaDataTables\Processing\RelationResolver;
 use TooInfinity\InertiaDataTables\Processing\StableOrdering;
 use TooInfinity\InertiaDataTables\Sorting\Sort;
@@ -119,7 +120,7 @@ final readonly class SortApplier
 
         $subquery = $resolved['relation']->getQuery();
 
-        $queryBuilder = $query instanceof EloquentBuilder ? $query->getQuery() : $query;
+        $queryBuilder = QueryBuilderState::resolve($query);
         $outerQualifier = (new Projection)->tableQualifier($queryBuilder) ?? $link->parentTable;
 
         if ($link->relatedTable === $link->parentTable) {

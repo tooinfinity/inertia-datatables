@@ -127,7 +127,7 @@ final readonly class ColumnRegistry
      */
     public function applyColumnFields(\Illuminate\Database\Eloquent\Builder|\Illuminate\Database\Query\Builder $query, TableColumns $tableColumns): void
     {
-        $queryBuilder = $query instanceof \Illuminate\Database\Eloquent\Builder ? $query->getQuery() : $query;
+        $queryBuilder = QueryBuilderState::resolve($query);
         $projection = new Projection;
         $qualifier = $projection->tableQualifier($queryBuilder);
 
@@ -136,7 +136,7 @@ final readonly class ColumnRegistry
                 continue;
             }
 
-            if ($queryBuilder->columns === null) {
+            if (QueryBuilderState::columns($queryBuilder) === null) {
                 $queryBuilder->select($qualifier !== null ? $qualifier.'.*' : '*');
             }
 
@@ -150,7 +150,7 @@ final readonly class ColumnRegistry
         $projectionItems = $projection->items($queryBuilder);
         $selectedAliases = array_column($projectionItems, 'alias');
         $hasBaseWildcard = false;
-        $hasJoins = ($queryBuilder->joins ?? []) !== [];
+        $hasJoins = QueryBuilderState::hasJoins($queryBuilder);
 
         foreach ($projectionItems as $item) {
             if ($projection->isBaseWildcard($item['source'], $qualifier)) {
@@ -193,7 +193,7 @@ final readonly class ColumnRegistry
                 continue;
             }
 
-            if ($queryBuilder->columns === null) {
+            if (QueryBuilderState::columns($queryBuilder) === null) {
                 $queryBuilder->select($qualifier !== null ? $qualifier.'.*' : '*');
                 $hasBaseWildcard = true;
             }

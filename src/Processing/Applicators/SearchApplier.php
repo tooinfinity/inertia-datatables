@@ -14,6 +14,7 @@ use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTableRequest;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
 use TooInfinity\InertiaDataTables\Processing\ColumnRegistry;
+use TooInfinity\InertiaDataTables\Processing\QueryBuilderState;
 use TooInfinity\InertiaDataTables\Processing\RelationResolver;
 
 /**
@@ -137,9 +138,7 @@ final readonly class SearchApplier
         string $pattern,
         string $boolean = 'and',
     ): void {
-        $queryBuilder = $query instanceof EloquentBuilder
-            ? $query->getQuery()
-            : $query;
+        $queryBuilder = QueryBuilderState::resolve($query);
 
         // Keep the pattern bound while placing the portable escape clause after its placeholder.
         $queryBuilder->where(

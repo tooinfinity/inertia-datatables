@@ -34,19 +34,17 @@ final readonly class StableOrdering
      */
     public function apply(EloquentBuilder|QueryBuilder $query): EloquentBuilder|QueryBuilder
     {
-        $queryBuilder = $query instanceof EloquentBuilder
-            ? $query->getQuery()
-            : $query;
+        $queryBuilder = QueryBuilderState::resolve($query);
 
-        if (($queryBuilder->unions ?? []) !== []) {
+        if (QueryBuilderState::hasUnions($queryBuilder)) {
             return $this->applyUnion($query, $queryBuilder);
         }
 
-        if (($queryBuilder->groups ?? []) !== []) {
+        if (QueryBuilderState::hasGroups($queryBuilder)) {
             return $this->applyGrouped($query, $queryBuilder);
         }
 
-        if (($queryBuilder->havings ?? []) !== []) {
+        if (QueryBuilderState::hasHavings($queryBuilder)) {
             return $query;
         }
 
@@ -70,7 +68,7 @@ final readonly class StableOrdering
      */
     public function isOrderedBy(QueryBuilder $query, string ...$columns): bool
     {
-        $orders = array_merge($query->orders ?? [], $query->unionOrders ?? []);
+        $orders = QueryBuilderState::orders($query);
 
         foreach ($orders as $order) {
             if (! is_array($order)) {
@@ -155,7 +153,7 @@ final readonly class StableOrdering
         EloquentBuilder|QueryBuilder $query,
         QueryBuilder $queryBuilder,
     ): EloquentBuilder|QueryBuilder {
-        $groups = $queryBuilder->groups ?? [];
+        $groups = QueryBuilderState::groups($queryBuilder);
 
         foreach ($groups as $group) {
             if (! is_string($group)) {
@@ -163,7 +161,9 @@ final readonly class StableOrdering
             }
         }
 
-        if ($queryBuilder->distinct !== false && $queryBuilder->distinct !== true) {
+        $distinct = QueryBuilderState::distinct($queryBuilder);
+
+        if ($distinct !== false && $distinct !== true) {
             return $query;
         }
 
@@ -171,7 +171,7 @@ final readonly class StableOrdering
         $candidates = [];
 
         foreach ($groups as $group) {
-            if (! $queryBuilder->distinct) {
+            if (! $distinct) {
                 $candidates[] = ['column' => $group, 'equivalents' => [$group]];
 
                 continue;
@@ -222,8 +222,10 @@ final readonly class StableOrdering
             return null;
         }
 
-        if ($queryBuilder->distinct !== false) {
-            if ($queryBuilder->distinct !== true) {
+        $distinct = QueryBuilderState::distinct($queryBuilder);
+
+        if ($distinct !== false) {
+            if ($distinct !== true) {
                 return null;
             }
 
@@ -254,10 +256,11 @@ final readonly class StableOrdering
             return null;
         }
 
-        $hasJoins = ($queryBuilder->joins ?? []) !== [];
+        $hasJoins = QueryBuilderState::hasJoins($queryBuilder);
+        $distinct = QueryBuilderState::distinct($queryBuilder);
 
-        if ($queryBuilder->distinct !== false) {
-            if ($queryBuilder->distinct !== true) {
+        if ($distinct !== false) {
+            if ($distinct !== true) {
                 return null;
             }
 
@@ -315,7 +318,7 @@ final readonly class StableOrdering
         string $keyName,
         string $qualifier,
     ): bool {
-        $baseTable = $this->projection->baseTable($queryBuilder->from);
+        $baseTable = $this->projection->baseTable(QueryBuilderState::from($queryBuilder));
 
         if ($baseTable === null) {
             return false;
@@ -329,7 +332,7 @@ final readonly class StableOrdering
             return $this->tableColumns->hasColumn($queryBuilder->getConnection(), $baseTable, $keyName);
         }
 
-        $hasJoins = ($queryBuilder->joins ?? []) !== [];
+        $hasJoins = QueryBuilderState::hasJoins($queryBuilder);
 
         if (! $hasJoins && $this->projection->includesKey($queryBuilder, $keyName, $qualifier)) {
             return true;
