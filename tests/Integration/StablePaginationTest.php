@@ -248,38 +248,46 @@ describe('Stable pagination', function (): void {
             ->and(normalizedSql($queries[0]))->toMatch('/order by id asc limit \d+(?: offset \d+)?$/');
     });
 
-    it('keeps relation-sorted distinct rows unique and ordered', function (): void {
+    it('keeps relation-sorted distinct rows unique and stably ordered across pages', function (): void {
         $users = [
-            UserFactory::new()->create(['name' => 'Charlie', 'status' => 'active']),
-            UserFactory::new()->create(['name' => 'Alpha', 'status' => 'active']),
-            UserFactory::new()->create(['name' => 'Bravo', 'status' => 'active']),
+            UserFactory::new()->create(['name' => 'Charlie', 'email' => 'z-charlie@example.test', 'status' => 'active']),
+            UserFactory::new()->create(['name' => 'Alpha', 'email' => 'a-alpha@example.test', 'status' => 'active']),
+            UserFactory::new()->create(['name' => 'Bravo', 'email' => 'b-bravo@example.test', 'status' => 'active']),
         ];
+        $labels = ['Bravo', 'Alpha', 'Bravo'];
 
         foreach ($users as $index => $user) {
             DB::table('accounts')->insert([
-                ['user_id' => $user->id, 'label' => ['Charlie', 'Alpha', 'Bravo'][$index]],
-                ['user_id' => $user->id, 'label' => ['Charlie', 'Alpha', 'Bravo'][$index]],
+                ['user_id' => $user->id, 'label' => $labels[$index]],
+                ['user_id' => $user->id, 'label' => $labels[$index]],
             ]);
         }
 
-        $result = DataTable::query(
-            StablePaginationUser::query()
-                ->join('accounts', 'users.id', '=', 'accounts.user_id')
-                ->select('users.*')
-                ->distinct(),
-        )
-            ->exposeAll()
-            ->columns([
-                Column::make('name'),
-                Column::make('account_label')->relation('account', 'label')->sortable(),
-            ])
-            ->handle(stablePaginationRequest(
-                1,
-                25,
-                new SortCollection([Sort::make('account_label', 'asc')]),
-            ));
+        $seenKeys = [];
+        $seenNames = [];
 
-        $names = array_map(fn (StablePaginationUser $user): string => $user->name, $result->paginator->items());
+        for ($page = 1; $page <= 3; $page++) {
+            $result = DataTable::query(
+                StablePaginationUser::query()
+                    ->join('accounts', 'users.id', '=', 'accounts.user_id')
+                    ->select('users.*')
+                    ->distinct(),
+            )
+                ->exposeAll()
+                ->columns([
+                    Column::make('name'),
+                    Column::make('account_label')->relation('account', 'label')->sortable(),
+                ])
+                ->handle(stablePaginationRequest(
+                    $page,
+                    1,
+                    new SortCollection([Sort::make('account_label', 'asc')]),
+                ));
+
+            $items = $result->paginator->items();
+            $seenKeys = array_merge($seenKeys, array_map(fn (StablePaginationUser $user): string => (string) $user->getKey(), $items));
+            $seenNames = array_merge($seenNames, array_map(fn (StablePaginationUser $user): string => $user->name, $items));
+        }
 
         $serializedKeys = array_keys($result->toArray()['data'][0]->toArray());
         $internalSortKeys = array_filter(
@@ -287,9 +295,9 @@ describe('Stable pagination', function (): void {
             fn (string $key): bool => str_starts_with($key, '__inertia_datatables_sort_'),
         );
 
-        expect($result->paginator->items())->toHaveCount(3)
-            ->and($names)->toBe(['Alpha', 'Bravo', 'Charlie'])
-            ->and(array_unique($names))->toHaveCount(3)
+        expect($seenKeys)->toBe(['a-alpha@example.test', 'b-bravo@example.test', 'z-charlie@example.test'])
+            ->and($seenNames)->toBe(['Alpha', 'Bravo', 'Charlie'])
+            ->and(array_unique($seenKeys))->toHaveCount(3)
             ->and($internalSortKeys)->toBeEmpty();
     });
 
@@ -370,40 +378,68 @@ describe('Stable pagination', function (): void {
             ->and(array_key_exists($sortAlias, $serializedAttributes))->toBeFalse();
     });
 
-    it('keeps relation-sorted union rows complete and ordered', function (): void {
+    it('keeps relation-sorted union rows complete and stably ordered across pages', function (): void {
         $users = [
-            UserFactory::new()->create(['name' => 'Charlie', 'status' => 'active']),
-            UserFactory::new()->create(['name' => 'Alpha', 'status' => 'active']),
-            UserFactory::new()->create(['name' => 'Bravo', 'status' => 'inactive']),
+            UserFactory::new()->create(['name' => 'Charlie', 'email' => 'z-charlie@example.test', 'status' => 'active']),
+            UserFactory::new()->create(['name' => 'Alpha', 'email' => 'a-alpha@example.test', 'status' => 'active']),
+            UserFactory::new()->create(['name' => 'Bravo', 'email' => 'b-bravo@example.test', 'status' => 'inactive']),
         ];
+        $labels = ['Bravo', 'Alpha', 'Bravo'];
 
         foreach ($users as $index => $user) {
             DB::table('accounts')->insert([
                 'user_id' => $user->id,
-                'label' => ['Charlie', 'Alpha', 'Bravo'][$index],
+                'label' => $labels[$index],
             ]);
         }
 
-        $activeUsers = DB::table('users')->where('status', 'active');
-        $inactiveUsers = DB::table('users')->where('status', 'inactive');
+        $activeUsers = DB::table('users')
+            ->select('users.*')
+            ->selectSub(
+                DB::table('accounts')
+                    ->select('label')
+                    ->whereColumn('accounts.user_id', 'users.id')
+                    ->limit(1),
+                'account_label',
+            )
+            ->where('status', 'active');
+        $inactiveUsers = DB::table('users')
+            ->select('users.*')
+            ->selectSub(
+                DB::table('accounts')
+                    ->select('label')
+                    ->whereColumn('accounts.user_id', 'users.id')
+                    ->limit(1),
+                'account_label',
+            )
+            ->where('status', 'inactive');
         $union = $activeUsers->union($inactiveUsers);
+        $seenIds = [];
+        $seenNames = [];
+        $total = null;
 
-        $result = DataTable::query(StablePaginationUser::query()->fromSub($union, 'users'))
-            ->columns([
-                Column::make('name'),
-                Column::make('account_label')->relation('account', 'label')->sortable(),
-            ])
-            ->handle(stablePaginationRequest(
-                1,
-                25,
-                new SortCollection([Sort::make('account_label', 'asc')]),
-            ));
+        for ($page = 1; $page <= 3; $page++) {
+            $result = DataTable::query($union)
+                ->columns([
+                    Column::make('name'),
+                    Column::make('account_label')->sortable(),
+                ])
+                ->handle(stablePaginationRequest(
+                    $page,
+                    1,
+                    new SortCollection([Sort::make('account_label', 'asc')]),
+                ));
 
-        $names = array_map(fn (StablePaginationUser $user): string => $user->name, $result->paginator->items());
+            $total ??= $result->paginator->total();
+            $items = $result->paginator->items();
+            $seenIds = array_merge($seenIds, array_map(fn (object $user): int => (int) $user->id, $items));
+            $seenNames = array_merge($seenNames, array_map(fn (object $user): string => $user->name, $items));
+        }
 
-        expect($result->paginator->total())->toBe(3)
-            ->and($names)->toBe(['Alpha', 'Bravo', 'Charlie'])
-            ->and(array_unique($names))->toHaveCount(3);
+        expect($total)->toBe(3)
+            ->and($seenIds)->toBe([$users[1]->id, $users[0]->id, $users[2]->id])
+            ->and($seenNames)->toBe(['Alpha', 'Charlie', 'Bravo'])
+            ->and(array_unique($seenIds))->toHaveCount(3);
     });
 
     it('does not add a key to distinct projections that omit it', function (): void {
