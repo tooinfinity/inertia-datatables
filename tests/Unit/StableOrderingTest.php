@@ -52,6 +52,17 @@ describe('StableOrdering', function (): void {
         expect($orders[1]['column'])->toBe('users.id');
     });
 
+    it('does not append tiebreakers when an expression order already selects the key', function () use ($stableOrdering): void {
+        $eloquent = User::query()->orderBy(DB::raw('users.id'));
+        $queryBuilder = DB::table('users')->orderBy(DB::raw('id'));
+
+        $stableOrdering->apply($eloquent);
+        $stableOrdering->apply($queryBuilder);
+
+        expect($eloquent->getQuery()->orders)->toHaveCount(1)
+            ->and($queryBuilder->orders)->toHaveCount(1);
+    });
+
     it('does not append tiebreaker if query is already ordered by primary key', function () use ($stableOrdering): void {
         $query = User::query()->orderBy('users.id', 'desc');
 

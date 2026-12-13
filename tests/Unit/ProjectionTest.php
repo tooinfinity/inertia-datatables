@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+use Illuminate\Contracts\Database\Query\Expression as ExpressionContract;
+use Illuminate\Database\Grammar;
 use Illuminate\Support\Facades\DB;
 use TooInfinity\InertiaDataTables\Processing\Projection;
 
@@ -53,6 +55,29 @@ describe('Projection', function (): void {
         expect($projection->matchesKey('`users`.`id`', 'id', 'users'))->toBeTrue();
         expect($projection->matchesKey('posts.id', 'id', 'users'))->toBeFalse();
         expect($projection->matchesKey('name', 'id', 'users'))->toBeFalse();
+    });
+
+    it('resolves Laravel raw expression projections and aliases', function () use ($projection): void {
+        $query = DB::table('users')->select(DB::raw('users.id as user_key'));
+
+        expect($projection->items($query))->toBe([
+            ['source' => 'users.id', 'alias' => 'user_key'],
+        ]);
+    });
+
+    it('resolves expression projections with the active query grammar', function () use ($projection): void {
+        $expression = new class implements ExpressionContract
+        {
+            public function getValue(Grammar $grammar): string
+            {
+                return $grammar->wrap('users.id').' as user_key';
+            }
+        };
+        $query = DB::table('users')->select($expression);
+
+        expect($projection->items($query))->toBe([
+            ['source' => $query->getGrammar()->wrap('users.id'), 'alias' => 'user_key'],
+        ]);
     });
 
     it('checks Query Builder projections for selected row keys', function () use ($projection): void {
