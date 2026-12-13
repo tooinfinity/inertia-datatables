@@ -301,6 +301,164 @@ describe('Stable pagination', function (): void {
             ->and($internalSortKeys)->toBeEmpty();
     });
 
+    it('preserves implicit joined columns when projecting a distinct relation sort', function (): void {
+        $user = UserFactory::new()->create(['name' => 'Joined user']);
+        DB::table('accounts')->insert([
+            'user_id' => $user->id,
+            'label' => 'Related label',
+        ]);
+
+        $result = DataTable::query(
+            StablePaginationUser::query()
+                ->join('accounts', 'users.id', '=', 'accounts.user_id')
+                ->distinct(),
+        )
+            ->exposeAll()
+            ->columns([
+                Column::make('name'),
+                Column::make('account_label')->relation('account', 'label')->sortable(),
+            ])
+            ->handle(stablePaginationRequest(
+                1,
+                25,
+                new SortCollection([Sort::make('account_label', 'asc')]),
+            ));
+
+        $item = $result->paginator->items()[0];
+
+        expect($item->getAttributes())->toHaveKey('label', 'Related label')
+            ->and($item->toArray())->not->toHaveKey('__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16));
+    });
+
+    it('keeps distinct relation sorting valid for an implicitly selected aliased table', function (): void {
+        $user = UserFactory::new()->create(['name' => 'Aliased user']);
+        DB::table('accounts')->insert([
+            'user_id' => $user->id,
+            'label' => 'Related label',
+        ]);
+
+        $result = DataTable::query(
+            StablePaginationUser::query()
+                ->from('users as u')
+                ->distinct(),
+        )
+            ->exposeAll()
+            ->columns([
+                Column::make('name'),
+                Column::make('account_label')->relation('account', 'label')->sortable(),
+            ])
+            ->handle(stablePaginationRequest(
+                1,
+                25,
+                new SortCollection([Sort::make('account_label', 'asc')]),
+            ));
+
+        expect($result->paginator->items())->toHaveCount(1)
+            ->and($result->paginator->items()[0]->name)->toBe('Aliased user');
+    });
+
+    it('keeps explicit projections unchanged when projecting a distinct relation sort', function (): void {
+        $user = UserFactory::new()->create(['name' => 'Explicit user']);
+        DB::table('accounts')->insert([
+            'user_id' => $user->id,
+            'label' => 'Related label',
+        ]);
+
+        $result = DataTable::query(
+            StablePaginationUser::query()
+                ->select('users.email', 'users.name')
+                ->distinct(),
+        )
+            ->exposeAll()
+            ->columns([
+                Column::make('name'),
+                Column::make('account_label')->relation('account', 'label')->sortable(),
+            ])
+            ->handle(stablePaginationRequest(
+                1,
+                25,
+                new SortCollection([Sort::make('account_label', 'asc')]),
+            ));
+
+        $attributes = $result->toArray()['data'][0]->toArray();
+
+        expect($attributes)->toHaveKeys(['email', 'name'])
+            ->and($attributes)->not->toHaveKey('status')
+            ->and(array_filter(array_keys($attributes), fn (string $key): bool => str_starts_with($key, '__inertia_datatables_sort_')))->toBeEmpty();
+    });
+
+    it('avoids collisions with qualified selected output names', function (): void {
+        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+        Schema::table('users', function ($table) use ($baseAlias): void {
+            $table->string($baseAlias)->default('selected value');
+        });
+        $user = UserFactory::new()->create();
+        DB::table('accounts')->insert([
+            'user_id' => $user->id,
+            'label' => 'Related label',
+        ]);
+        $queries = captureOrderedQueries();
+
+        $result = DataTable::query(
+            StablePaginationUser::query()
+                ->select('users.email', 'users.'.$baseAlias)
+                ->distinct(),
+        )
+            ->exposeAll()
+            ->columns([
+                Column::make('name'),
+                Column::make('account_label')->relation('account', 'label')->sortable(),
+            ])
+            ->handle(stablePaginationRequest(
+                1,
+                25,
+                new SortCollection([Sort::make('account_label', 'asc')]),
+            ));
+
+        $attributes = $result->toArray()['data'][0]->toArray();
+        $sortAlias = $baseAlias.'_1';
+
+        expect($attributes)->toHaveKey($baseAlias, 'selected value')
+            ->and($attributes)->not->toHaveKey($sortAlias)
+            ->and(normalizedSql($queries[0]))->toContain('order by '.$sortAlias.' asc');
+    });
+
+    it('avoids collisions with selected wildcard output names', function (): void {
+        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+        Schema::table('users', function ($table) use ($baseAlias): void {
+            $table->string($baseAlias)->default('wildcard value');
+        });
+        $user = UserFactory::new()->create();
+        DB::table('accounts')->insert([
+            'user_id' => $user->id,
+            'label' => 'Related label',
+        ]);
+        $queries = captureOrderedQueries();
+
+        $result = DataTable::query(
+            StablePaginationUser::query()
+                ->select('users.*')
+                ->distinct(),
+        )
+            ->exposeAll()
+            ->columns([
+                Column::make('name'),
+                Column::make('account_label')->relation('account', 'label')->sortable(),
+            ])
+            ->handle(stablePaginationRequest(
+                1,
+                25,
+                new SortCollection([Sort::make('account_label', 'asc')]),
+            ));
+
+        $attributes = $result->toArray()['data'][0]->toArray();
+        $sortAlias = $baseAlias.'_1';
+
+        expect($attributes)->toHaveKey($baseAlias, 'wildcard value')
+            ->and($attributes)->not->toHaveKey($sortAlias)
+            ->and(normalizedSql($queries[0]))->toContain('order by '.$sortAlias.' asc');
+    });
+
     it('does not project a relation sort when a distinct source has no table qualifier', function (): void {
         $query = StablePaginationUser::query()
             ->from(DB::raw('users'))
@@ -378,7 +536,7 @@ describe('Stable pagination', function (): void {
             ->and(array_key_exists($sortAlias, $serializedAttributes))->toBeFalse();
     });
 
-    it('keeps relation-sorted union rows complete and stably ordered across pages', function (): void {
+    it('keeps directly sorted union rows complete and stably ordered across pages', function (): void {
         $users = [
             UserFactory::new()->create(['name' => 'Charlie', 'email' => 'z-charlie@example.test', 'status' => 'active']),
             UserFactory::new()->create(['name' => 'Alpha', 'email' => 'a-alpha@example.test', 'status' => 'active']),
@@ -439,6 +597,59 @@ describe('Stable pagination', function (): void {
         expect($total)->toBe(3)
             ->and($seenIds)->toBe([$users[1]->id, $users[0]->id, $users[2]->id])
             ->and($seenNames)->toBe(['Alpha', 'Charlie', 'Bravo'])
+            ->and(array_unique($seenIds))->toHaveCount(3);
+    });
+
+    it('keeps relation-sorted union rows complete and stably ordered across pages', function (): void {
+        $users = [
+            UserFactory::new()->create(['name' => 'Charlie', 'email' => 'z-charlie@example.test', 'status' => 'active']),
+            UserFactory::new()->create(['name' => 'Alpha', 'email' => 'a-alpha@example.test', 'status' => 'active']),
+            UserFactory::new()->create(['name' => 'Bravo', 'email' => 'b-bravo@example.test', 'status' => 'inactive']),
+        ];
+        $labels = ['Charlie', 'Alpha', 'Bravo'];
+
+        foreach ($users as $index => $user) {
+            DB::table('accounts')->insert([
+                'user_id' => $user->id,
+                'label' => $labels[$index],
+            ]);
+        }
+
+        $activeUsers = DB::table('users')
+            ->select('users.*')
+            ->where('status', 'active');
+        $inactiveUsers = DB::table('users')
+            ->select('users.*')
+            ->where('status', 'inactive');
+        $union = StablePaginationUser::query()->fromSub(
+            $activeUsers->union($inactiveUsers),
+            'users',
+        );
+        $seenIds = [];
+        $seenNames = [];
+        $total = null;
+
+        for ($page = 1; $page <= 3; $page++) {
+            $result = DataTable::query($union)
+                ->columns([
+                    Column::make('name'),
+                    Column::make('account_label')->relation('account', 'label')->sortable(),
+                ])
+                ->handle(stablePaginationRequest(
+                    $page,
+                    1,
+                    new SortCollection([Sort::make('account_label', 'asc')]),
+                ));
+
+            $total ??= $result->paginator->total();
+            $items = $result->paginator->items();
+            $seenIds = array_merge($seenIds, array_map(fn (object $user): int => (int) $user->id, $items));
+            $seenNames = array_merge($seenNames, array_map(fn (object $user): string => $user->name, $items));
+        }
+
+        expect($total)->toBe(3)
+            ->and($seenIds)->toBe([$users[1]->id, $users[2]->id, $users[0]->id])
+            ->and($seenNames)->toBe(['Alpha', 'Bravo', 'Charlie'])
             ->and(array_unique($seenIds))->toHaveCount(3);
     });
 
