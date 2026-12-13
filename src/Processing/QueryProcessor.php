@@ -113,7 +113,7 @@ final readonly class QueryProcessor
             : PHP_INT_MAX;
         $page = min($maxPage, max(1, $request->page));
 
-        $paginator = $query->paginate($perPage, page: $page);
+        $paginator = $query->paginate($perPage, ['*'], 'page', $page);
 
         /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator<array-key, TModel> $paginator */
         $queryConfig = $request->queryConfig ?? QueryConfig::fromConfig();
