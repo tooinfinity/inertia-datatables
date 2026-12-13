@@ -233,6 +233,79 @@ describe('Stable pagination', function (): void {
             ->and(normalizedSql($queries[0]))->toMatch('/order by id asc limit \d+(?: offset \d+)?$/');
     });
 
+    it('keeps relation-sorted distinct rows unique and ordered', function (): void {
+        $users = [
+            UserFactory::new()->create(['name' => 'Charlie', 'status' => 'active']),
+            UserFactory::new()->create(['name' => 'Alpha', 'status' => 'active']),
+            UserFactory::new()->create(['name' => 'Bravo', 'status' => 'active']),
+        ];
+
+        foreach ($users as $index => $user) {
+            DB::table('accounts')->insert([
+                ['user_id' => $user->id, 'label' => ['Charlie', 'Alpha', 'Bravo'][$index]],
+                ['user_id' => $user->id, 'label' => ['Charlie', 'Alpha', 'Bravo'][$index]],
+            ]);
+        }
+
+        $result = DataTable::query(
+            StablePaginationUser::query()
+                ->join('accounts', 'users.id', '=', 'accounts.user_id')
+                ->select('users.*')
+                ->distinct(),
+        )
+            ->columns([
+                Column::make('name'),
+                Column::make('account_label')->relation('account', 'label')->sortable(),
+            ])
+            ->handle(stablePaginationRequest(
+                1,
+                25,
+                new SortCollection([Sort::make('account_label', 'asc')]),
+            ));
+
+        $names = array_map(fn (StablePaginationUser $user): string => $user->name, $result->paginator->items());
+
+        expect($result->paginator->items())->toHaveCount(3)
+            ->and($names)->toBe(['Alpha', 'Bravo', 'Charlie'])
+            ->and(array_unique($names))->toHaveCount(3);
+    });
+
+    it('keeps relation-sorted union rows complete and ordered', function (): void {
+        $users = [
+            UserFactory::new()->create(['name' => 'Charlie', 'status' => 'active']),
+            UserFactory::new()->create(['name' => 'Alpha', 'status' => 'active']),
+            UserFactory::new()->create(['name' => 'Bravo', 'status' => 'inactive']),
+        ];
+
+        foreach ($users as $index => $user) {
+            DB::table('accounts')->insert([
+                'user_id' => $user->id,
+                'label' => ['Charlie', 'Alpha', 'Bravo'][$index],
+            ]);
+        }
+
+        $activeUsers = DB::table('users')->where('status', 'active');
+        $inactiveUsers = DB::table('users')->where('status', 'inactive');
+        $union = $activeUsers->union($inactiveUsers);
+
+        $result = DataTable::query(StablePaginationUser::query()->fromSub($union, 'users'))
+            ->columns([
+                Column::make('name'),
+                Column::make('account_label')->relation('account', 'label')->sortable(),
+            ])
+            ->handle(stablePaginationRequest(
+                1,
+                25,
+                new SortCollection([Sort::make('account_label', 'asc')]),
+            ));
+
+        $names = array_map(fn (StablePaginationUser $user): string => $user->name, $result->paginator->items());
+
+        expect($result->paginator->total())->toBe(3)
+            ->and($names)->toBe(['Alpha', 'Bravo', 'Charlie'])
+            ->and(array_unique($names))->toHaveCount(3);
+    });
+
     it('does not add a key to distinct projections that omit it', function (): void {
         UserFactory::new()->count(3)->create(['name' => 'Same name']);
 
