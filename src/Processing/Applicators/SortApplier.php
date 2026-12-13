@@ -57,12 +57,15 @@ final readonly class SortApplier
      * @template TModel of Model
      *
      * @param  EloquentBuilder<TModel>|QueryBuilder  $query
+     * @return array<int, string> Internal select aliases to hide from serialized models.
      */
     public function apply(
         EloquentBuilder|QueryBuilder $query,
         SortCollection $sorts,
         bool $isDefault = false,
-    ): void {
+    ): array {
+        $internalSortAttributes = [];
+
         foreach ($sorts->all() as $sort) {
             $column = $this->registry->find($sort->column);
 
@@ -71,11 +74,16 @@ final readonly class SortApplier
             }
 
             $direction = $this->normalizeDirection($sort->direction, forRequest: ! $isDefault);
+            $internalSortAttribute = $this->applySortToColumn($query, $column, $direction);
 
-            $this->applySortToColumn($query, $column, $direction);
+            if ($internalSortAttribute !== null) {
+                $internalSortAttributes[] = $internalSortAttribute;
+            }
         }
 
         $this->stableOrdering->apply($query);
+
+        return array_values(array_unique($internalSortAttributes));
     }
 
     /**
@@ -83,25 +91,26 @@ final readonly class SortApplier
      *
      * @param  EloquentBuilder<TModel>|QueryBuilder  $query
      * @param  'asc'|'desc'  $direction
+     * @return string|null Internal select alias to hide from serialized models.
      */
     public function applySortToColumn(
         EloquentBuilder|QueryBuilder $query,
         Column $column,
         string $direction,
-    ): void {
+    ): ?string {
         if ($column->sortUsing instanceof Closure) {
             ($column->sortUsing)($query, $direction);
 
-            return;
+            return null;
         }
 
         if ($column->relation !== null) {
-            $this->applyRelationSort($query, $column, $direction);
-
-            return;
+            return $this->applyRelationSort($query, $column, $direction);
         }
 
         $query->orderBy($this->registry->fieldExpression($column), $direction);
+
+        return null;
     }
 
     /**
@@ -109,12 +118,13 @@ final readonly class SortApplier
      *
      * @param  EloquentBuilder<TModel>|QueryBuilder  $query
      * @param  'asc'|'desc'  $direction
+     * @return string|null Internal select alias to hide from serialized models.
      */
     public function applyRelationSort(
         EloquentBuilder|QueryBuilder $query,
         Column $column,
         string $direction,
-    ): void {
+    ): ?string {
         $resolved = $this->relations->resolve($query, $column);
         $link = $resolved['link'];
 
@@ -141,7 +151,22 @@ final readonly class SortApplier
 
         $subquery->limit(1);
 
+        $sortAlias = $this->projectDistinctRelationSort(
+            $resolved['eloquent'],
+            $queryBuilder,
+            $column,
+            $subquery,
+        );
+
+        if ($sortAlias !== null) {
+            $resolved['eloquent']->orderBy($sortAlias, $direction);
+
+            return $sortAlias;
+        }
+
         $resolved['eloquent']->orderBy($subquery, $direction);
+
+        return null;
     }
 
     /**
@@ -161,5 +186,57 @@ final readonly class SortApplier
 
         /** @var 'asc'|'desc' $normalized */
         return $normalized;
+    }
+
+    /**
+     * Project relation-sort expressions for distinct rows with a unique model key.
+     * PostgreSQL requires ORDER BY expressions to be selected alongside DISTINCT.
+     * Including the relation value preserves distinctness because it is functionally
+     * determined by the projected model key.
+     *
+     * @template TModel of Model
+     *
+     * @param  EloquentBuilder<TModel>  $query
+     * @param  EloquentBuilder<Model>  $subquery
+     */
+    private function projectDistinctRelationSort(
+        EloquentBuilder $query,
+        QueryBuilder $queryBuilder,
+        Column $column,
+        EloquentBuilder $subquery,
+    ): ?string {
+        if (QueryBuilderState::distinct($queryBuilder) !== true) {
+            return null;
+        }
+
+        $projection = new Projection;
+        $qualifier = $projection->tableQualifier($queryBuilder);
+
+        if ($qualifier === null) {
+            return null;
+        }
+
+        $keyName = $query->getModel()->getKeyName();
+
+        if ($projection->findProjectedKey($queryBuilder, $keyName, $qualifier, $qualifier.'.'.$keyName) === null) {
+            return null;
+        }
+
+        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', $column->name), 0, 16);
+        $alias = $baseAlias;
+        $suffix = 0;
+        $existingProjections = [];
+
+        foreach ($projection->items($queryBuilder) as $item) {
+            $existingProjections[$projection->normalizeIdentifier($item['alias'] ?? $item['source'])] = true;
+        }
+
+        while (isset($existingProjections[$projection->normalizeIdentifier($alias)])) {
+            $alias = $baseAlias.'_'.++$suffix;
+        }
+
+        $query->addSelect([$alias => $subquery]);
+
+        return $alias;
     }
 }

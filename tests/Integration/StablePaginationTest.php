@@ -253,6 +253,7 @@ describe('Stable pagination', function (): void {
                 ->select('users.*')
                 ->distinct(),
         )
+            ->exposeAll()
             ->columns([
                 Column::make('name'),
                 Column::make('account_label')->relation('account', 'label')->sortable(),
@@ -265,9 +266,16 @@ describe('Stable pagination', function (): void {
 
         $names = array_map(fn (StablePaginationUser $user): string => $user->name, $result->paginator->items());
 
+        $serializedKeys = array_keys($result->toArray()['data'][0]->toArray());
+        $internalSortKeys = array_filter(
+            $serializedKeys,
+            fn (string $key): bool => str_starts_with($key, '__inertia_datatables_sort_'),
+        );
+
         expect($result->paginator->items())->toHaveCount(3)
             ->and($names)->toBe(['Alpha', 'Bravo', 'Charlie'])
-            ->and(array_unique($names))->toHaveCount(3);
+            ->and(array_unique($names))->toHaveCount(3)
+            ->and($internalSortKeys)->toBeEmpty();
     });
 
     it('keeps relation-sorted union rows complete and ordered', function (): void {

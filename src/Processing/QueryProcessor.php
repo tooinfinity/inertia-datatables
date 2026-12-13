@@ -95,7 +95,7 @@ final readonly class QueryProcessor
 
         $isDefaultSort = $request->sorts->isEmpty() && $defaultSortColumn !== null;
         $sorts = $this->sortApplier->resolveSorts($request, $defaultSortColumn, $defaultSortDirection);
-        $this->sortApplier->apply($query, $sorts, $isDefaultSort);
+        $internalSortAttributes = $this->sortApplier->apply($query, $sorts, $isDefaultSort);
 
         $maxPerPage = $paginationSettings['max_per_page'];
         $perPage = $this->resolvePerPage($request, $perPageOverride, $maxPerPage);
@@ -114,6 +114,14 @@ final readonly class QueryProcessor
         $page = min($maxPage, max(1, $request->page));
 
         $paginator = $query->paginate($perPage, ['*'], 'page', $page);
+
+        if ($internalSortAttributes !== []) {
+            foreach ($paginator->items() as $item) {
+                if ($item instanceof Model) {
+                    $item->makeHidden($internalSortAttributes);
+                }
+            }
+        }
 
         /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator<array-key, TModel> $paginator */
         $queryConfig = $request->queryConfig ?? QueryConfig::fromConfig();
