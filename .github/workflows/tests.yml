@@ -119,6 +119,19 @@ jobs:
           composer update --${{ matrix.stability }} --prefer-dist --no-interaction --no-progress --no-scripts
           composer run prepare
 
+      # The lowest Laravel test lanes resolve above the package's Illuminate
+      # floors because current dev tools require newer framework patches.
+      - name: Verify Illuminate expression compatibility at framework floors
+        if: matrix.stability == 'prefer-lowest' && ((matrix.php == 8.3 && matrix.laravel == '12.*') || (matrix.php == 8.5 && matrix.laravel == '13.*'))
+        env:
+          FRAMEWORK_FLOOR: ${{ matrix.laravel == '12.*' && '12.0.0' || '13.0.0' }}
+        run: |
+          compat_dir="$(mktemp -d)"
+          trap 'rm -rf "$compat_dir"' EXIT
+          printf '{"require":{"php":"^8.3","laravel/framework":"%s"}}\n' "$FRAMEWORK_FLOOR" > "$compat_dir/composer.json"
+          composer update --working-dir="$compat_dir" --no-blocking --prefer-lowest --prefer-stable --prefer-dist --no-interaction --no-progress --no-scripts
+          php tests/compatibility/illuminate-expression-floor.php "$compat_dir/vendor/autoload.php"
+
       # Run repository-wide static checks once on the canonical Linux matrix
       # environment instead of reinstalling dependencies in a separate job.
       - name: Pint
