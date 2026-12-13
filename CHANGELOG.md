@@ -2,7 +2,7 @@
 
 ## [Unreleased](https://github.com/tooinfinity/inertia-datatables/compare/v0.2.1...HEAD)
 
-- refactor: isolate Laravel query-builder state inspection behind an internal adapter ([#234](https://github.com/tooinfinity/inertia-datatables/issues/234))
+- refactor: isolate Laravel query-builder state ([#234](https://github.com/tooinfinity/inertia-datatables/issues/234)) ([09a1c14](https://github.com/tooinfinity/inertia-datatables/commit/09a1c14ab2681357ed1f6502f4ecdf22365010e3))
 
 - perf: reuse cached response-key schema lookups ([#217](https://github.com/tooinfinity/inertia-datatables/issues/217)) ([58473b6](https://github.com/tooinfinity/inertia-datatables/commit/58473b6e563a2cf481457a7382a2de22087e3e4d))
 
