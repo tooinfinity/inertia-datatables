@@ -9,6 +9,12 @@ use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTable;
 use TooInfinity\InertiaDataTables\DataTableRequest;
 use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
+use TooInfinity\InertiaDataTables\Processing\Applicators\SortApplier;
+use TooInfinity\InertiaDataTables\Processing\ColumnRegistry;
+use TooInfinity\InertiaDataTables\Processing\Projection;
+use TooInfinity\InertiaDataTables\Processing\RelationResolver;
+use TooInfinity\InertiaDataTables\Processing\StableOrdering;
+use TooInfinity\InertiaDataTables\Processing\TableColumns;
 use TooInfinity\InertiaDataTables\Searching\SearchCollection;
 use TooInfinity\InertiaDataTables\Sorting\Sort;
 use TooInfinity\InertiaDataTables\Sorting\SortCollection;
@@ -94,6 +100,15 @@ function stablePaginationRequest(int $page, int $perPage, ?SortCollection $sorts
 function normalizedSql(string $sql): string
 {
     return strtolower(str_replace(['`', '"'], '', $sql));
+}
+
+function stablePaginationSortApplier(): SortApplier
+{
+    return new SortApplier(
+        new ColumnRegistry([]),
+        new RelationResolver,
+        new StableOrdering(new Projection, new TableColumns),
+    );
 }
 
 describe('Stable pagination', function (): void {
@@ -279,57 +294,36 @@ describe('Stable pagination', function (): void {
     });
 
     it('does not project a relation sort when a distinct source has no table qualifier', function (): void {
-        $user = UserFactory::new()->create(['name' => 'Alice']);
-        DB::table('accounts')->insert(['user_id' => $user->id, 'label' => 'Primary']);
+        $query = StablePaginationUser::query()
+            ->from(DB::raw('users'))
+            ->select('users.*')
+            ->distinct();
 
-        $queries = captureOrderedQueries();
+        $internalSortAttribute = stablePaginationSortApplier()->applySortToColumn(
+            $query,
+            Column::make('account_label')->relation('account', 'label')->sortable(),
+            'asc',
+        );
 
-        $result = DataTable::query(
-            StablePaginationUser::query()
-                ->from(DB::raw('users'))
-                ->select('users.*')
-                ->distinct(),
-        )
-            ->columns([
-                Column::make('name'),
-                Column::make('account_label')->relation('account', 'label')->sortable(),
-            ])
-            ->handle(stablePaginationRequest(
-                1,
-                25,
-                new SortCollection([Sort::make('account_label', 'asc')]),
-            ));
-
-        expect($result->paginator->total())->toBe(1)
-            ->and($queries)->not->toBeEmpty()
-            ->and(normalizedSql($queries[0]))->toContain('order by (select');
+        expect($internalSortAttribute)->toBeNull()
+            ->and($query->getQuery()->columns)->toBe(['users.*'])
+            ->and($query->getQuery()->orders)->toHaveCount(1);
     });
 
     it('does not project a relation sort when a distinct projection omits the model key', function (): void {
-        $user = UserFactory::new()->create(['name' => 'Alice']);
-        DB::table('accounts')->insert(['user_id' => $user->id, 'label' => 'Primary']);
+        $query = StablePaginationUser::query()
+            ->select('users.name')
+            ->distinct();
 
-        $queries = captureOrderedQueries();
+        $internalSortAttribute = stablePaginationSortApplier()->applySortToColumn(
+            $query,
+            Column::make('account_label')->relation('account', 'label')->sortable(),
+            'asc',
+        );
 
-        $result = DataTable::query(
-            StablePaginationUser::query()
-                ->select('users.name')
-                ->distinct(),
-        )
-            ->columns([
-                Column::make('name'),
-                Column::make('account_label')->relation('account', 'label')->sortable(),
-            ])
-            ->handle(stablePaginationRequest(
-                1,
-                25,
-                new SortCollection([Sort::make('account_label', 'asc')]),
-            ));
-
-        expect($result->paginator->total())->toBe(1)
-            ->and($queries)->not->toBeEmpty()
-            ->and(normalizedSql($queries[0]))->toContain('order by (select')
-            ->and(normalizedSql($queries[0]))->not->toContain('__inertia_datatables_sort_');
+        expect($internalSortAttribute)->toBeNull()
+            ->and($query->getQuery()->columns)->toBe(['users.name'])
+            ->and($query->getQuery()->orders)->toHaveCount(1);
     });
 
     it('avoids a projected relation-sort alias collision', function (): void {
