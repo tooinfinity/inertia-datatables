@@ -163,6 +163,23 @@ public function index()
 }
 ```
 
+### Processing without the response payload
+
+Use `process()` when another integration needs the shared query semantics and safely projected records without the existing frontend payload. It requires an explicit `DataTableRequest` and does not resolve the current HTTP request:
+
+```php
+use TooInfinity\InertiaDataTables\DataTableRequest;
+
+$processed = DataTable::query(User::query())
+    ->columns($columns)
+    ->process(DataTableRequest::fromRequest(request()));
+
+$records = $processed->records();
+$pagination = $processed->pagination();
+```
+
+`records()` applies the same declared-column, response-key, computed-value, and relationship exposure rules as `handle()`. Integrations should use these projected records and the derived pagination metadata rather than accessing raw paginator records or implementing their own filtering, searching, sorting, relationship resolution, or pagination. `handle()` remains the compatibility path and continues returning the existing serializable frontend payload.
+
 ### With Query Builder
 
 ```php

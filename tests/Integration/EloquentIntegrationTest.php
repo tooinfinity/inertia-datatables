@@ -39,6 +39,47 @@ afterEach(function (): void {
     Schema::dropIfExists('users');
 });
 
+it('provides safely projected records and pagination through the processing boundary', function (): void {
+    createUser(['name' => 'First User', 'email' => 'first@example.com']);
+    createUser(['name' => 'Second User', 'email' => 'second@example.com']);
+
+    $processed = DataTable::query(User::query())
+        ->columns([
+            Column::make('name'),
+            Column::make('email'),
+        ])
+        ->responseKey('id')
+        ->process(new DataTableRequest(
+            page: 1,
+            perPage: 1,
+            search: '',
+            sorts: new TooInfinity\InertiaDataTables\Sorting\SortCollection,
+            searches: new TooInfinity\InertiaDataTables\Searching\SearchCollection,
+            filters: new TooInfinity\InertiaDataTables\Filtering\FilterCollection,
+        ));
+
+    expect($processed)->toBeInstanceOf(TooInfinity\InertiaDataTables\Processing\DataTableProcessingResult::class)
+        ->not->toBeInstanceOf(TooInfinity\InertiaDataTables\DataTableResult::class)
+        ->and($processed->pagination())->toBe([
+            'current_page' => 1,
+            'per_page' => 1,
+            'from' => 1,
+            'to' => 1,
+            'total' => 2,
+            'last_page' => 2,
+        ])
+        ->and($processed->query['page'])->toBe(1)
+        ->and($processed->query['per_page'])->toBe(1);
+
+    $records = $processed->records();
+    $recordsAgain = $processed->records();
+
+    expect($records)->toHaveCount(1)
+        ->and($records[0]->toArray())->toHaveKeys(['id', 'name', 'email'])
+        ->and($records[0]->toArray())->not->toHaveKey('password')
+        ->and($recordsAgain[0])->toBe($records[0]);
+});
+
 describe('Integration: Isolated DataTable processing', function (): void {
     it('does not retain filters across repeated handle calls', function (): void {
         createUser(['name' => 'Active User', 'status' => 'active']);
