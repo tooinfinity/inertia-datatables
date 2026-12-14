@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Support\Facades\Schema;
 use TooInfinity\InertiaDataTables\Column;
 use TooInfinity\InertiaDataTables\DataTableRequest;
+use TooInfinity\InertiaDataTables\DataTableResult;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidFilterException;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
@@ -50,7 +51,8 @@ describe('QueryProcessor', function (): void {
 
         $result = $processor->process($query, $request);
 
-        expect($result->paginator->total())->toBe(1);
+        expect($result)->toBeInstanceOf(DataTableResult::class)
+            ->and($result->paginator->total())->toBe(1);
         expect($result->paginator->first()->name)->toBe('John Doe');
     });
 
@@ -85,7 +87,7 @@ describe('QueryProcessor', function (): void {
         $searches = new TooInfinity\InertiaDataTables\Searching\SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('status', 'active')]); // status is not searchable
         $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, $searches, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process($query, $request))
+        expect(fn (): DataTableResult => $processor->process($query, $request))
             ->toThrow(InvalidColumnException::class, 'Column [status] is not allowed for search.');
     });
 
@@ -490,7 +492,7 @@ describe('QueryProcessor', function (): void {
         $sorts = new TooInfinity\InertiaDataTables\Sorting\SortCollection([new TooInfinity\InertiaDataTables\Sorting\Sort('unknown_column', 'asc')]);
         $request = new DataTableRequest(1, 25, '', $sorts, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process($query, $request))
+        expect(fn (): DataTableResult => $processor->process($query, $request))
             ->toThrow(InvalidSortException::class, 'Column [unknown_column] is not sortable.');
     });
 
@@ -499,7 +501,7 @@ describe('QueryProcessor', function (): void {
         $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('unknown_column', 'value')]);
         $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process($query, $request))
+        expect(fn (): DataTableResult => $processor->process($query, $request))
             ->toThrow(InvalidFilterException::class, 'Column [unknown_column] is not filterable.');
     });
 
@@ -508,7 +510,7 @@ describe('QueryProcessor', function (): void {
         $searches = new TooInfinity\InertiaDataTables\Searching\SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('unknown_column', 'value')]);
         $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, $searches, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process($query, $request))
+        expect(fn (): DataTableResult => $processor->process($query, $request))
             ->toThrow(InvalidColumnException::class, 'Column [unknown_column] is not allowed for search.');
     });
 

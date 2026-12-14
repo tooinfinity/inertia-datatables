@@ -80,6 +80,36 @@ final readonly class QueryProcessor
         string $defaultSortDirection = 'desc',
         ?int $perPageOverride = null,
     ): DataTableResult {
+        $processingResult = $this->processForIntegration(
+            $query,
+            $request,
+            $defaultSortColumn,
+            $defaultSortDirection,
+            $perPageOverride,
+        );
+
+        return DataTableResult::fromProcessing(
+            $processingResult,
+            $this->columns,
+            $request->queryConfig ?? QueryConfig::fromConfig(),
+        );
+    }
+
+    /**
+     * Execute shared query processing and return safe records for integrations.
+     *
+     * @param  EloquentBuilder<TModel>|QueryBuilder  $query
+     * @return DataTableProcessingResult<TModel>
+     *
+     * @internal
+     */
+    public function processForIntegration(
+        EloquentBuilder|QueryBuilder $query,
+        DataTableRequest $request,
+        ?string $defaultSortColumn = null,
+        string $defaultSortDirection = 'desc',
+        ?int $perPageOverride = null,
+    ): DataTableProcessingResult {
         $paginationSettings = QueryConfig::paginationSettings();
         $query = clone $query;
 
@@ -124,13 +154,12 @@ final readonly class QueryProcessor
         }
 
         /** @var \Illuminate\Contracts\Pagination\LengthAwarePaginator<array-key, TModel> $paginator */
-        $queryConfig = $request->queryConfig ?? QueryConfig::fromConfig();
+        $queryState = $this->buildQueryState($request, $page, $perPage, $sorts);
 
-        return new DataTableResult(
+        return new DataTableProcessingResult(
             paginator: $paginator,
-            columns: array_map(fn (Column $column): array => $column->toArray(), $this->columns),
-            query: $this->buildQueryState($request, $page, $perPage, $sorts),
-            config: $this->buildConfig($perPage, $paginationSettings['per_page_options'], $queryConfig),
+            columns: array_map(static fn (Column $column): string => $column->name, $this->columns),
+            query: $queryState,
             exposeAll: $this->exposeAll,
             responseKeys: $this->responseKeys,
             computedValues: $this->valueComputer->compute($paginator->items(), $query),
@@ -150,23 +179,6 @@ final readonly class QueryProcessor
         return $queryState;
     }
 
-    /**
-     * @param  array<int, int>  $configuredOptions
-     * @return array{debounce: int, max_sorts: int, per_page_options: array<int, int>, query_keys: array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string}}
-     */
-    private function buildConfig(int $perPage, array $configuredOptions, QueryConfig $queryConfig): array
-    {
-        /** @var int $debounce */
-        $debounce = config('inertia-datatables.search.debounce', 300);
-
-        return [
-            'debounce' => $debounce,
-            'max_sorts' => $queryConfig->maxSorts,
-            'per_page_options' => $this->resolvePerPageOptions($perPage, $configuredOptions),
-            'query_keys' => $queryConfig->toQueryKeys(),
-        ];
-    }
-
     private function resolvePerPage(
         DataTableRequest $request,
         ?int $defaultPerPage,
@@ -177,22 +189,5 @@ final readonly class QueryProcessor
             : ($defaultPerPage ?? $request->perPage);
 
         return min(max(1, $perPage), $maxPerPage);
-    }
-
-    /**
-     * @param  array<int, int>  $configuredOptions
-     * @return array<int, int>
-     */
-    private function resolvePerPageOptions(int $perPage, array $configuredOptions): array
-    {
-        $options = array_values(array_unique($configuredOptions));
-
-        if (! in_array($perPage, $options, true)) {
-            $options[] = $perPage;
-        }
-
-        sort($options);
-
-        return $options;
     }
 }

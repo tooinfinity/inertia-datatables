@@ -10,6 +10,7 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Traits\Conditionable;
 use TooInfinity\InertiaDataTables\Exceptions\DuplicateColumnException;
 use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
+use TooInfinity\InertiaDataTables\Processing\DataTableProcessingResult;
 use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
 use TooInfinity\InertiaDataTables\Processing\TableColumns;
 
@@ -211,6 +212,24 @@ final readonly class DataTable
             ? app(DataTableRequest::class)
             : DataTableRequest::fromRequest(request(), queryKey: $this->queryKey);
 
+        $processingResult = $this->process($request);
+
+        return DataTableResult::fromProcessing(
+            $processingResult,
+            $this->columns,
+            $request->queryConfig ?? QueryConfig::fromConfig(),
+        );
+    }
+
+    /**
+     * Process the table using explicitly supplied request state and return safe records.
+     *
+     * Unlike handle(), this method never resolves or parses the current HTTP request.
+     *
+     * @return DataTableProcessingResult<TModel>
+     */
+    public function process(DataTableRequest $request): DataTableProcessingResult
+    {
         /** @var QueryProcessor<TModel> $processor */
         $processor = new QueryProcessor(
             $this->columns,
@@ -219,7 +238,13 @@ final readonly class DataTable
             tableColumns: app(TableColumns::class),
         );
 
-        return $processor->process($this->query, $request, $this->defaultSortColumn, $this->defaultSortDirection, $this->perPage);
+        return $processor->processForIntegration(
+            $this->query,
+            $request,
+            $this->defaultSortColumn,
+            $this->defaultSortDirection,
+            $this->perPage,
+        );
     }
 
     /**
