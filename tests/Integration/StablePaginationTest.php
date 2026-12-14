@@ -492,6 +492,60 @@ describe('Stable pagination', function (): void {
             ->and($query->getQuery()->orders)->toHaveCount(1);
     });
 
+    it('does not project a relation sort when a wildcard includes an unresolved join source', function (): void {
+        $query = StablePaginationUser::query()
+            ->join(DB::raw('(select 1) as derived'), DB::raw('1'), '=', DB::raw('1'))
+            ->select('users.*')
+            ->distinct();
+
+        $internalSortAttribute = stablePaginationSortApplier()->applySortToColumn(
+            $query,
+            Column::make('account_label')->relation('account', 'label')->sortable(),
+            'asc',
+        );
+
+        expect($internalSortAttribute)->toBeNull()
+            ->and($query->getQuery()->columns)->toBe(['users.*'])
+            ->and($query->getQuery()->orders)->toHaveCount(1);
+    });
+
+    it('does not retry an alias when wildcard collision checks cannot resolve a joined table', function (): void {
+        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+        $query = StablePaginationUser::query()
+            ->join(' ', 'users.id', '=', 'users.id')
+            ->selectRaw('1 as '.$baseAlias)
+            ->addSelect('users.*')
+            ->distinct();
+
+        $internalSortAttribute = stablePaginationSortApplier()->applySortToColumn(
+            $query,
+            Column::make('account_label')->relation('account', 'label')->sortable(),
+            'asc',
+        );
+
+        expect($internalSortAttribute)->toBeNull()
+            ->and($query->getQuery()->columns)->toHaveCount(2)
+            ->and($query->getQuery()->orders)->toHaveCount(1);
+    });
+
+    it('resolves qualified wildcards from aliased tables when checking relation-sort aliases', function (): void {
+        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+        $query = StablePaginationUser::query()
+            ->from('users as u')
+            ->select('u.*')
+            ->distinct();
+
+        $internalSortAttribute = stablePaginationSortApplier()->applySortToColumn(
+            $query,
+            Column::make('account_label')->relation('account', 'label')->sortable(),
+            'asc',
+        );
+
+        expect($internalSortAttribute)->toBe($baseAlias)
+            ->and($query->getQuery()->columns)->toHaveCount(2)
+            ->and($query->getQuery()->orders)->toHaveCount(1);
+    });
+
     it('avoids a projected relation-sort alias collision', function (): void {
         $users = [
             UserFactory::new()->create(['name' => 'Charlie']),
