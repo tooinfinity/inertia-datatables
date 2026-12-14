@@ -280,6 +280,10 @@ final readonly class SortApplier
 
                 foreach ($tables as $table) {
                     if (! is_string($table)) {
+                        if ($wildcardQualifier !== null) {
+                            continue;
+                        }
+
                         return null;
                     }
 

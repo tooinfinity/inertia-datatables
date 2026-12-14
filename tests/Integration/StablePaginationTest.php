@@ -492,9 +492,67 @@ describe('Stable pagination', function (): void {
             ->and($query->getQuery()->orders)->toHaveCount(1);
     });
 
-    it('does not project a relation sort when a wildcard includes an unresolved join source', function (): void {
+    it('sorts distinct relation rows with a qualified wildcard and an expression-valued join', function (): void {
+        $users = [
+            UserFactory::new()->create(['name' => 'Charlie']),
+            UserFactory::new()->create(['name' => 'Alpha']),
+        ];
+
+        foreach ($users as $index => $user) {
+            DB::table('accounts')->insert([
+                'user_id' => $user->id,
+                'label' => ['Charlie', 'Alpha'][$index],
+            ]);
+        }
+
+        $queries = captureOrderedQueries();
+        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+
+        $result = DataTable::query(
+            StablePaginationUser::query()
+                ->join(DB::raw('(select 1) as unrelated'), DB::raw('1'), '=', DB::raw('1'))
+                ->select('users.*')
+                ->distinct(),
+        )
+            ->exposeAll()
+            ->columns([
+                Column::make('name'),
+                Column::make('account_label')->relation('account', 'label')->sortable(),
+            ])
+            ->handle(stablePaginationRequest(
+                1,
+                25,
+                new SortCollection([Sort::make('account_label', 'asc')]),
+            ));
+
+        $names = array_map(fn (StablePaginationUser $user): string => $user->name, $result->paginator->items());
+
+        expect($names)->toBe(['Alpha', 'Charlie'])
+            ->and($queries)->toHaveCount(1)
+            ->and(normalizedSql($queries[0]))->toContain(' as '.$baseAlias)
+            ->and(normalizedSql($queries[0]))->toContain('order by '.$baseAlias.' asc');
+    });
+
+    it('does not project a relation sort when an unqualified wildcard includes an unresolved join source', function (): void {
         $query = StablePaginationUser::query()
-            ->join(DB::raw('(select 1) as derived'), DB::raw('1'), '=', DB::raw('1'))
+            ->join(DB::raw('(select 1) as unresolved'), DB::raw('1'), '=', DB::raw('1'))
+            ->select('*')
+            ->distinct();
+
+        $internalSortAttribute = stablePaginationSortApplier()->applySortToColumn(
+            $query,
+            Column::make('account_label')->relation('account', 'label')->sortable(),
+            'asc',
+        );
+
+        expect($internalSortAttribute)->toBeNull()
+            ->and($query->getQuery()->columns)->toBe(['*'])
+            ->and($query->getQuery()->orders)->toHaveCount(1);
+    });
+
+    it('does not project a relation sort when a wildcard includes an unresolvable join table', function (): void {
+        $query = StablePaginationUser::query()
+            ->join(' ', 'users.id', '=', 'users.id')
             ->select('users.*')
             ->distinct();
 
@@ -509,12 +567,12 @@ describe('Stable pagination', function (): void {
             ->and($query->getQuery()->orders)->toHaveCount(1);
     });
 
-    it('does not retry an alias when wildcard collision checks cannot resolve a joined table', function (): void {
+    it('does not retry an alias when an unqualified wildcard includes an unresolved joined table', function (): void {
         $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
         $query = StablePaginationUser::query()
-            ->join(' ', 'users.id', '=', 'users.id')
+            ->join(DB::raw('(select 1) as unresolved'), DB::raw('1'), '=', DB::raw('1'))
             ->selectRaw('1 as '.$baseAlias)
-            ->addSelect('users.*')
+            ->addSelect('*')
             ->distinct();
 
         $internalSortAttribute = stablePaginationSortApplier()->applySortToColumn(
