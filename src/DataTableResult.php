@@ -56,6 +56,8 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
      * @param  DataTableProcessingResult<TModel>  $processingResult
      * @param  array<int, Column>  $columns
      * @return self<TModel>
+     *
+     * @internal
      */
     public static function fromProcessing(
         DataTableProcessingResult $processingResult,
