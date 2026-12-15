@@ -16,10 +16,10 @@ The frontend workspace is split by ownership:
 
 - `packages/core/src/` owns the framework-neutral TypeScript response and column contracts. It has no framework or UI-library dependencies.
 - `packages/react/src/` owns the current React components, hooks, TanStack integration, and React-specific types and tests.
-- React source imports the shared contract through the root TypeScript alias `@/components/data-table/contracts`, which resolves to `packages/core/src/contracts.ts`. This keeps the registry output self-contained: shadcn installs that contract file with the component and does not require a private npm package.
+- React source imports the shared contract through the root TypeScript alias `@/components/data-table/contracts`, which resolves to `packages/core/src/contracts.ts`. This keeps the registry output self-contained: shadcn installs that contract file with the component and does not require a private npm package. Consequently, React's separation from core is currently enforced by source ownership and the TypeScript alias, not by an npm workspace dependency; the core package entry point exists but React does not consume it through the workspace dependency graph.
 - The root `registry.json` remains the shadcn registry source of truth and reads the React package sources directly. `public/r/` is generated distribution output, not another implementation.
 
-Future adapters should depend on the core contracts and keep their framework-specific UI independent. The Laravel backend under `src/` remains separate from the frontend workspaces.
+Future adapters should depend on core contracts and keep their framework-specific UI independent. Each adapter must declare and test its npm workspace dependency on core explicitly rather than treating React's registry-specific source alias as a package-level integration pattern. The Laravel backend under `src/` remains separate from the frontend workspaces.
 
 ## Installation
 
