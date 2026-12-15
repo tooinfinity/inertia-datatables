@@ -10,57 +10,62 @@
       "description": "Server-side DataTable with TanStack Table v9, Inertia 3, and shadcn/ui",
       "files": [
         {
-          "path": "registry/data-table/components/data-table/index.ts",
+          "path": "packages/core/src/contracts.ts",
+          "type": "registry:lib",
+          "target": "@components/data-table/contracts.ts"
+        },
+        {
+          "path": "packages/react/src/data-table/index.ts",
           "type": "registry:lib",
           "target": "@components/data-table/index.ts"
         },
         {
-          "path": "registry/data-table/components/data-table/types.ts",
+          "path": "packages/react/src/data-table/types.ts",
           "type": "registry:component",
           "target": "@components/data-table/types.ts"
         },
         {
-          "path": "registry/data-table/components/data-table/table-features.ts",
+          "path": "packages/react/src/data-table/table-features.ts",
           "type": "registry:lib",
           "target": "@components/data-table/table-features.ts"
         },
         {
-          "path": "registry/data-table/components/data-table/data-table.tsx",
+          "path": "packages/react/src/data-table/data-table.tsx",
           "type": "registry:component",
           "target": "@components/data-table/data-table.tsx"
         },
         {
-          "path": "registry/data-table/components/data-table/data-table-toolbar.tsx",
+          "path": "packages/react/src/data-table/data-table-toolbar.tsx",
           "type": "registry:component",
           "target": "@components/data-table/data-table-toolbar.tsx"
         },
         {
-          "path": "registry/data-table/components/data-table/data-table-pagination.tsx",
+          "path": "packages/react/src/data-table/data-table-pagination.tsx",
           "type": "registry:component",
           "target": "@components/data-table/data-table-pagination.tsx"
         },
         {
-          "path": "registry/data-table/components/data-table/data-table-column-header.tsx",
+          "path": "packages/react/src/data-table/data-table-column-header.tsx",
           "type": "registry:component",
           "target": "@components/data-table/data-table-column-header.tsx"
         },
         {
-          "path": "registry/data-table/components/data-table/data-table-column-visibility.tsx",
+          "path": "packages/react/src/data-table/data-table-column-visibility.tsx",
           "type": "registry:component",
           "target": "@components/data-table/data-table-column-visibility.tsx"
         },
         {
-          "path": "registry/data-table/components/data-table/data-table-empty.tsx",
+          "path": "packages/react/src/data-table/data-table-empty.tsx",
           "type": "registry:component",
           "target": "@components/data-table/data-table-empty.tsx"
         },
         {
-          "path": "registry/data-table/components/data-table/cell-formatters.ts",
+          "path": "packages/react/src/data-table/cell-formatters.ts",
           "type": "registry:lib",
           "target": "@components/data-table/cell-formatters.ts"
         },
         {
-          "path": "registry/data-table/components/data-table/use-data-table.ts",
+          "path": "packages/react/src/data-table/use-data-table.ts",
           "type": "registry:hook",
           "target": "@components/data-table/use-data-table.ts"
         }

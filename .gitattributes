@@ -22,6 +22,7 @@
 /AGENTS_PACKAGE.md  export-ignore
 /CODE_REVIEW_PROMPT.md export-ignore
 /public             export-ignore
+/packages           export-ignore
 /registry           export-ignore
 /registry.json      export-ignore
 /docs               export-ignore

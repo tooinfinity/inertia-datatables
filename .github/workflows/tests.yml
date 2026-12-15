@@ -29,8 +29,11 @@ jobs:
       - name: Run frontend lint
         run: npm ci && npm run lint
 
+      - name: Build frontend workspaces
+        run: npm run build
+
       - name: Run frontend tests
-        run: npm run typecheck && npm test
+        run: npm run typecheck && npm test && npm run test:compiler
 
       - name: Validate registry
         run: npm run registry:validate

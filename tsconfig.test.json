@@ -4,8 +4,8 @@
     "types": ["vitest/globals", "@testing-library/jest-dom"]
   },
   "include": [
-    "registry/data-table/components/**/*.test.ts",
-    "registry/data-table/components/**/*.test.tsx",
+    "packages/react/src/**/*.test.ts",
+    "packages/react/src/**/*.test.tsx",
     "vitest.setup.tsx"
   ]
 }

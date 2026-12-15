@@ -11,12 +11,13 @@ export default defineConfig({
   resolve: {
     alias: {
       '@/components/ui': path.resolve(__dirname, './registry/data-table/components/ui'),
+      '@/components/data-table/contracts': path.resolve(__dirname, './packages/core/src/contracts.ts'),
       '@ui': path.resolve(__dirname, './registry/data-table/components/ui'),
     },
   },
   build: {
     lib: {
-      entry: path.resolve(__dirname, 'registry/data-table/components/data-table/index.ts'),
+      entry: path.resolve(__dirname, 'packages/react/src/data-table/index.ts'),
       name: 'DataTable',
       fileName: 'data-table',
     },

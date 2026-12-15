@@ -1,11 +1,11 @@
 import { cleanup, render } from '@testing-library/react';
 import { afterEach, describe, test } from 'vitest';
-import { DataTable } from '../../registry/data-table/components/data-table/data-table';
-import { formatCellValue } from '../../registry/data-table/components/data-table/cell-formatters';
+import { DataTable } from '../../packages/react/src/data-table/data-table';
+import { formatCellValue } from '../../packages/react/src/data-table/cell-formatters';
 import type {
     DataTableColumn,
     DataTableResponse,
-} from '../../registry/data-table/components/data-table/types';
+} from '../../packages/react/src/data-table/types';
 
 type Row = Record<string, unknown>;
 

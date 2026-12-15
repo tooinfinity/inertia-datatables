@@ -27,6 +27,14 @@ composer install
 npm ci
 ```
 
+## Frontend architecture
+
+- Framework-neutral response contracts are owned by `packages/core/src/`.
+- The React adapter, components, hooks, and frontend tests are owned by `packages/react/src/`.
+- The shadcn registry manifest remains at the repository root and builds its `data-table` item from those package sources. Generated files under `public/r/` must not be edited manually.
+- Future framework adapters should depend on core contracts only; they must not depend on React or one another.
+- Install and validate frontend workspaces with npm (`npm ci`, followed by the root npm scripts).
+
 ## Lint
 
 Lint your code:

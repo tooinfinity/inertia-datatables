@@ -12,6 +12,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@/components/ui': path.resolve(__dirname, './registry/data-table/components/ui'),
+      '@/components/data-table/contracts': path.resolve(__dirname, './packages/core/src/contracts.ts'),
       '@ui/': path.resolve(__dirname, './registry/data-table/components/ui/'),
     },
     extensions: ['.ts', '.tsx', '.d.ts', '.js', '.jsx'],
@@ -20,7 +21,7 @@ export default defineConfig({
     environment: 'happy-dom',
     globals: true,
     setupFiles: ['./vitest.setup.tsx'],
-    include: ['registry/data-table/components/**/*.test.{ts,tsx}'],
+    include: ['packages/react/src/**/*.test.{ts,tsx}'],
     benchmark: {
       include: ['benchmarks/frontend/**/*.bench.{ts,tsx}'],
     },

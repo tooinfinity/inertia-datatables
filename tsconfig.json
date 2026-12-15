@@ -18,19 +18,21 @@
     "noFallthroughCasesInSwitch": true,
     "noUncheckedSideEffectImports": true,
     "paths": {
-      "@/*": ["./*"],
+      "@/*": ["./packages/react/src/*"],
+      "@/components/data-table/contracts": ["./packages/core/src/contracts.ts"],
       "@/components/ui/*": ["./registry/data-table/components/ui/*"],
       "@ui/*": ["./registry/data-table/components/ui/*"]
     }
   },
   "include": [
-    "registry/data-table/components/**/*.ts",
-    "registry/data-table/components/**/*.tsx",
+    "packages/core/src/**/*.ts",
+    "packages/react/src/**/*.ts",
+    "packages/react/src/**/*.tsx",
+    "registry/data-table/components/ui/**/*.tsx",
     "benchmarks/frontend/**/*.tsx",
     "vitest.config.ts",
     "vite.config.ts",
-    "vitest.setup.tsx",
-    "registry/data-table/components/data-table/global.d.ts"
+    "vitest.setup.tsx"
   ],
   "exclude": ["node_modules", "build", "dist"]
 }
