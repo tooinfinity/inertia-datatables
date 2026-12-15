@@ -31,6 +31,7 @@ npm ci
 
 - Framework-neutral response contracts are owned by `packages/core/src/`.
 - The React adapter, components, hooks, and frontend tests are owned by `packages/react/src/`.
+- React imports core contracts through the root TypeScript alias `@/components/data-table/contracts`, not the private npm workspace package. The registry installs the contract source alongside React files, so the generated item stays self-contained without a private-package dependency.
 - The shadcn registry manifest remains at the repository root and builds its `data-table` item from those package sources. Generated files under `public/r/` must not be edited manually.
 - Future framework adapters should depend on core contracts only; they must not depend on React or one another.
 - Install and validate frontend workspaces with npm (`npm ci`, followed by the root npm scripts).
