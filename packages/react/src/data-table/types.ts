@@ -1,5 +1,18 @@
 import type { ReactNode } from 'react';
 import type {
+    DataTableColumnContract,
+    DataTableResponse as CoreDataTableResponse,
+} from '@/components/data-table/contracts';
+export type {
+    DataTableColumnAlign,
+    DataTableColumnContract,
+    DataTableColumnFilterType,
+    DataTableConfig,
+    DataTableMeta,
+    DataTableQuery,
+    DataTableQueryKeys,
+} from '@/components/data-table/contracts';
+import type {
     CellContext,
     ColumnDef,
     ColumnFiltersState,
@@ -12,20 +25,8 @@ import type {
 } from '@tanstack/react-table';
 import type { DataTableFeatures } from './table-features';
 
-/** Supported cell and header alignment values. */
-export type DataTableColumnAlign = 'left' | 'center' | 'right';
-
-export interface DataTableColumn<TData extends RowData = Record<string, unknown>> {
-    name: string;
-    label: string;
-    sortable: boolean;
-    searchable: boolean;
-    filterable: boolean;
-    hidden: boolean;
-    filter_type?: 'text' | 'select' | 'multi_select' | 'boolean' | null;
-    filter_options?: Array<{ value: string | number; label: string }>;
-    /** Cell and header alignment. Defaults to `left` when not set. */
-    align?: DataTableColumnAlign;
+export interface DataTableColumn<TData extends RowData = Record<string, unknown>>
+    extends DataTableColumnContract {
     /** Custom cell formatter. Receives the cell context and returns a React node. */
     cell?: (info: CellContext<DataTableFeatures, TData, unknown>) => ReactNode;
 }
@@ -106,46 +107,9 @@ export interface DataTableVisitOptions {
     onNetworkError?: (_error: Error) => void;
 }
 
-export interface DataTableMeta {
-    current_page: number;
-    per_page: number;
-    from: number | null;
-    to: number | null;
-    total: number;
-    last_page: number;
-}
-
-export interface DataTableQuery {
-    page: number;
-    per_page: number;
-    search: string;
-    sort: Array<{ column: string; direction: string }>;
-    searches: Array<{ column: string; value: string }>;
-    filters: Array<{ column: string; value: unknown }>;
-}
-
-export interface DataTableQueryKeys {
-    page: string;
-    per_page: string;
-    search: string;
-    searches: string;
-    sort: string;
-    filters: string;
-}
-
-export interface DataTableConfig {
-    debounce: number;
-    max_sorts?: number;
-    per_page_options: number[];
-    query_keys?: DataTableQueryKeys;
-}
-
-export interface DataTableResponse<TData extends RowData = Record<string, unknown>> {
-    data: TData[];
-    meta: DataTableMeta;
-    query: DataTableQuery;
+export interface DataTableResponse<TData extends RowData = Record<string, unknown>>
+    extends CoreDataTableResponse<TData> {
     columns: DataTableColumn<TData>[];
-    config: DataTableConfig;
 }
 
 export interface DataTableState {

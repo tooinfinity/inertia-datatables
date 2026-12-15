@@ -8,6 +8,19 @@
 
 Server-side DataTables for Laravel + Inertia 3 with React 19, TanStack Table v9, and shadcn/ui.
 
+## Frontend architecture
+
+The root npm package is the private workspace coordinator; `packages/core` and `packages/react` are private workspace packages, not separately published npm distributions.
+
+The frontend workspace is split by ownership:
+
+- `packages/core/src/` owns the framework-neutral TypeScript response and column contracts. It has no framework or UI-library dependencies.
+- `packages/react/src/` owns the current React components, hooks, TanStack integration, and React-specific types and tests.
+- React source imports the shared contract through the root TypeScript alias `@/components/data-table/contracts`, which resolves to `packages/core/src/contracts.ts`. This keeps the registry output self-contained: shadcn installs that contract file with the component and does not require a private npm package. Consequently, React's separation from core is currently enforced by source ownership and the TypeScript alias, not by an npm workspace dependency; the core package entry point exists but React does not consume it through the workspace dependency graph.
+- The root `registry.json` remains the shadcn registry source of truth and reads the React package sources directly. `public/r/` is generated distribution output, not another implementation.
+
+Future adapters should depend on core contracts and keep their framework-specific UI independent. Each adapter must declare and test its npm workspace dependency on core explicitly rather than treating React's registry-specific source alias as a package-level integration pattern. The Laravel backend under `src/` remains separate from the frontend workspaces.
+
 ## Installation
 
 ### Backend (Laravel)
@@ -1276,6 +1289,11 @@ The package uses portable SQL constructs where possible, but search, filtering a
 
 ```bash
 composer test
+npm ci
+npm run build
+npm run lint
+npm test
+npm run test:compiler
 ```
 
 The CI suite enforces **100% PHP statement (executable-line) coverage** for package source under `src/`. Coverage runs on the canonical PHP 8.4 / Laravel 13 CI job, and its HTML report is uploaded as the `php-statement-coverage` artifact. Coverage is not repeated across the full compatibility matrix. To generate the same report locally, enable PCOV or Xdebug and run:
@@ -1324,7 +1342,7 @@ To measure the frontend benchmarks with CodSpeed locally, run `codspeed run -m s
 
 ### Registry artifacts
 
-The root `registry.json` is the single source of truth for the shadcn registry. The JSON files under `public/r` are generated artifacts and must not be edited manually.
+The root `registry.json` is the single source of truth for the shadcn registry. Its `data-table` item is sourced from `packages/core/src/` and `packages/react/src/`; the JSON files under `public/r` are generated artifacts and must not be edited manually.
 
 Rebuild them after changing the manifest or any distributed source file:
 

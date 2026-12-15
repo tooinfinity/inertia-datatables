@@ -3,11 +3,16 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "packages/core",
+    "packages/react"
+  ],
   "scripts": {
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:compiler": "vitest run --config vitest.compiler.config.ts",
     "bench": "vitest bench --run",
     "build": "tsc && vite build",
     "preregistry:build": "node -e \"require('node:fs').rmSync('public/r', { recursive: true, force: true })\"",

@@ -48,7 +48,7 @@ Rules:
 1. Protected compatibility shims are read-only during ordinary development.
 2. Never modify, refactor, replace, rename, or reformat protected components as part of unrelated work.
 3. Never introduce package-specific behavior into protected primitives.
-4. Implement package-specific behavior in package-owned DataTable components under `registry/data-table/components/data-table/`.
+4. Implement package-specific behavior in package-owned React DataTable components under `packages/react/src/data-table/`.
 5. Do not replace shadcn components with custom implementations.
 6. Do not update protected components as a side effect of dependency upgrades.
 7. Never manually edit generated registry artifacts under `public/r/`.
@@ -56,7 +56,7 @@ Rules:
 9. Intentional updates to protected primitives require explicit maintainer authorization and a dedicated maintenance PR.
 10. Inspect the final Git diff and explicitly report changes affecting protected paths (`registry/data-table/components/ui/` and `public/r/`).
 
-Protected paths: `registry/data-table/components/ui/` (package-maintained compatibility shims; `table.tsx` structurally mirrors the official shadcn Table), `public/r/` (generated artifacts). Package-owned, editable: `registry/data-table/components/data-table/`. `registry.json` is editable intentionally as the registry manifest source of truth.
+Protected paths: `registry/data-table/components/ui/` (package-maintained compatibility shims; `table.tsx` structurally mirrors the official shadcn Table), `public/r/` (generated artifacts). Package-owned React source: `packages/react/src/data-table/`; framework-neutral contracts: `packages/core/src/`. `registry.json` is editable intentionally as the registry manifest source of truth.
 
 Generated artifacts (`public/r/`) are produced by `npm run registry:validate` and `npm run registry:build` from `registry.json` and registry sources. Never edit them manually.
 
