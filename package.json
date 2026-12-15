@@ -44,7 +44,7 @@
     "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^17.15.0",
     "happy-dom": "^21.0.4",
-    "postcss": "^8.5.34",
+    "postcss": "^8.5.35",
     "shadcn": "4.24.1",
     "tailwindcss": "^4.3.5",
     "typescript": "^6.0.3",
