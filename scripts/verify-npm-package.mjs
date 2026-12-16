@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -69,6 +69,16 @@ try {
   run('npm', ['install', '--no-audit', '--no-fund'], consumerDirectory);
   run('npm', ['run', 'typecheck'], consumerDirectory);
   run('npm', ['run', 'build'], consumerDirectory);
+
+  const cssFiles = await readdir(path.join(consumerDirectory, 'dist', 'assets'));
+  const css = (await Promise.all(
+    cssFiles
+      .filter((filePath) => filePath.endsWith('.css'))
+      .map((filePath) => readFile(path.join(consumerDirectory, 'dist', 'assets', filePath), 'utf8'))
+  )).join('\n');
+
+  assert.match(css, /\.flex(?:\s|\{)/, 'Tailwind should generate the package flex utility');
+  assert.match(css, /\.rounded-md(?:\s|\{)/, 'Tailwind should generate the package rounded-md utility');
 } finally {
   await rm(temporaryDirectory, { recursive: true, force: true });
 }

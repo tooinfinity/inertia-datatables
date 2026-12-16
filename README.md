@@ -55,6 +55,15 @@ import { DataTable, type DataTableResponse } from '@tooinfinity/inertia-datatabl
 
 Supported peer versions are React/React DOM 19, Inertia React 3, and TanStack Table 9. The package ships ESM JavaScript and TypeScript declarations; it currently exposes only the package-root entry point. Its local compatibility shims and shared core contract are included in the build, so npm consumers do not need a shadcn setup or a private workspace package. Components are package-managed and receive updates through npm releases.
 
+The components use Tailwind utility classes. With Tailwind CSS v4, register the installed package as a source in your application stylesheet (adjust the relative path if the stylesheet is elsewhere):
+
+```css
+@import "tailwindcss";
+@source "../node_modules/@tooinfinity/inertia-datatables-react";
+```
+
+Without this source registration, Tailwind's automatic detection can omit utility styles from dependencies.
+
 #### shadcn registry
 
 The registry copies editable component source files into your application (for Laravel projects, files are placed under `resources/js/components/`). To use the short command, add this registry namespace to your shadcn `components.json`:
@@ -1404,7 +1413,13 @@ To measure the frontend benchmarks with CodSpeed locally, run `codspeed run -m s
 
 ### Frontend version compatibility
 
-The React npm package version is maintained manually and published manually; it is not synchronized automatically with Composer versions or Git tags. The registry artifacts committed at a release tag provide the matching source snapshot for that tag. The unpinned registry namespace resolves the default branch; use the tag-pinned JSON URL above when consumers need a reproducible registry version. Registry consumers manage copied source independently after installation.
+The React npm package version is maintained manually and published manually; it is not synchronized automatically with Composer versions or Git tags. Compatibility is tracked by the shared response contract, not by matching version numbers:
+
+| React adapter release | Laravel package version | Compatibility |
+| --- | --- | --- |
+| `0.1.0` | `0.2.1` | Initial npm adapter release; supports the response contract provided by Laravel package 0.2.1. |
+
+Update this table when a React adapter release changes its required backend contract. The registry artifacts committed at a release tag provide the matching source snapshot for that tag. The unpinned registry namespace resolves the default branch; use the tag-pinned JSON URL above when consumers need a reproducible registry version. Registry consumers manage copied source independently after installation.
 
 ### Registry artifacts
 
