@@ -1208,12 +1208,12 @@ Each item in `data` contains only the declared columns, plus optional attributes
 |-------|----------------------|--------------------------|
 | Request `page`, `per_page` | Scalar query values; normalized to integers | `1`, `25`; page is at least 1 and page size is clamped to `max_per_page` |
 | Request `search` | String | `""`; trimmed and limited to `max_search_length` |
-| Request `sort` | Comma-separated string; response query is `{ column: string, direction: "asc" | "desc" }[]` | No sort entries; prefix a column with `-` for descending |
+| Request `sort` | Comma-separated string; response query is `{ column: string, direction: "asc" \| "desc" }[]` | No sort entries; prefix a column with `-` for descending |
 | Request `searches` | Keyed object; response query is `{ column: string, value: string }[]` | Empty or null values are omitted |
-| Request `filters` | Keyed object; response query is `{ column: string, value: scalar | scalar[] }[]` | Empty or null values are omitted; nested arrays are rejected |
+| Request `filters` | Keyed object; response query is `{ column: string, value: scalar \| scalar[] }[]` | Empty or null values are omitted; nested arrays are rejected |
 | Response `data` | Array of row objects; individual property nullability follows the data | Contains declared columns and configured response keys only |
 | Response `meta` | `current_page`, `per_page`, `total`, `last_page`: integers; `from`, `to`: integer or `null` | Empty results have `from` and `to` as `null`; `last_page` is at least 1 |
-| Response `columns` | Array of `{ name: string, label: string, searchable: boolean, sortable: boolean, filterable: boolean, hidden: boolean, filter_type: string|null, filter_options: object[], align: string }` | Backend always emits all fields; frontend keeps `filter_type`, `filter_options`, and `align` optional for older payloads |
+| Response `columns` | Array of `{ name: string, label: string, searchable: boolean, sortable: boolean, filterable: boolean, hidden: boolean, filter_type: string\|null, filter_options: object[], align: string }` | Backend always emits all fields; frontend keeps `filter_type`, `filter_options`, and `align` optional for older payloads |
 | Response `config` | `debounce`, `max_sorts`: integers; `per_page_options`: integer array; `query_keys`: string map | Defaults: `300`, `10`, `[10, 25, 50, 100]`, and the standard query parameter names; frontend keeps `max_sorts` and `query_keys` optional for older payloads |
 
 Missing or non-scalar pagination, global-search, and sort values use defaults. Invalid column capabilities and malformed nested filter arrays produce request validation errors (422 for JSON requests; redirects with a `query` error for session-backed Inertia requests). Scalar filter semantics are documented in [Filter Value Semantics](#filter-value-semantics).
