@@ -88,7 +88,7 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
         return <div {...props} onPointerDown={handlePointerDown}>{children}</div>;
     },
     DropdownMenuContent: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-        <div {...props}>{children}</div>
+        <div {...props} role="menu">{children}</div>
     ),
     DropdownMenuItem: ({
         children,
