@@ -33,6 +33,7 @@
 /vite.config.ts     export-ignore
 /vitest.compiler.config.ts   export-ignore
 /vitest.config.ts   export-ignore
+/vitest.contract.config.ts export-ignore
 /vitest.setup.tsx   export-ignore
 /tsconfig.json      export-ignore
 /tsconfig.test.json export-ignore

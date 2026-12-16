@@ -1,0 +1,147 @@
+{
+  "default": {
+    "input": {},
+    "expected": {
+      "page": 1,
+      "per_page": 25,
+      "search": "",
+      "sort": [],
+      "searches": [],
+      "filters": []
+    }
+  },
+  "feature_rich": {
+    "input": {
+      "page": "2",
+      "per_page": "1",
+      "search": "a",
+      "sort": "name,-email",
+      "searches": {
+        "email": "example.com"
+      },
+      "filters": {
+        "status": ["active", "pending"]
+      }
+    },
+    "expected": {
+      "page": 2,
+      "per_page": 1,
+      "search": "a",
+      "sort": [
+        { "column": "name", "direction": "asc" },
+        { "column": "email", "direction": "desc" }
+      ],
+      "searches": [
+        { "column": "email", "value": "example.com" }
+      ],
+      "filters": [
+        { "column": "status", "value": ["active", "pending"] }
+      ]
+    }
+  },
+  "custom_namespaced": {
+    "query_key": "users",
+    "query_config": {
+      "page": "p",
+      "per_page": "pp",
+      "search": "q",
+      "searches": "se",
+      "sort": "s",
+      "filters": "fi"
+    },
+    "input": {
+      "users": {
+        "p": "3",
+        "pp": "15",
+        "q": "contract",
+        "s": "-name",
+        "se": {
+          "email": "example.com"
+        },
+        "fi": {
+          "status": "active"
+        }
+      }
+    },
+    "expected": {
+      "page": 3,
+      "per_page": 15,
+      "search": "contract",
+      "sort": [
+        { "column": "name", "direction": "desc" }
+      ],
+      "searches": [
+        { "column": "email", "value": "example.com" }
+      ],
+      "filters": [
+        { "column": "status", "value": "active" }
+      ]
+    }
+  },
+  "normalization": [
+    {
+      "name": "pagination bounds, trimmed search, and multi-sort",
+      "input": {
+        "page": "0",
+        "per_page": "1000",
+        "search": "  Ada  ",
+        "sort": "name,, -email, +id"
+      },
+      "expected": {
+        "page": 1,
+        "per_page": 100,
+        "search": "Ada",
+        "sort": [
+          { "column": "name", "direction": "asc" },
+          { "column": "email", "direction": "desc" },
+          { "column": "id", "direction": "asc" }
+        ],
+        "searches": [],
+        "filters": []
+      }
+    },
+    {
+      "name": "malformed scalar parameters use defaults",
+      "input": {
+        "page": ["2"],
+        "per_page": { "value": "10" },
+        "search": ["alice"],
+        "sort": ["name"],
+        "searches": {
+          "name": ["alice"]
+        }
+      },
+      "expected": {
+        "page": 1,
+        "per_page": 25,
+        "search": "",
+        "sort": [],
+        "searches": [],
+        "filters": []
+      }
+    },
+    {
+      "name": "explicit null values use defaults or are omitted",
+      "input": {
+        "page": null,
+        "per_page": null,
+        "search": null,
+        "sort": null,
+        "searches": {
+          "name": null
+        },
+        "filters": {
+          "status": null
+        }
+      },
+      "expected": {
+        "page": 1,
+        "per_page": 25,
+        "search": "",
+        "sort": [],
+        "searches": [],
+        "filters": []
+      }
+    }
+  ]
+}

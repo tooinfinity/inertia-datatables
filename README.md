@@ -1202,6 +1202,26 @@ The `query` object reflects the effective table state. In particular, `query.per
 
 Each item in `data` contains only the declared columns, plus optional attributes configured with `->responseKey()` or `->responseKeys()`. The `->exposeAll()` escape hatch restores the previous behavior of returning every selected attribute.
 
+### Stable wire details
+
+| Field | Type and nullability | Default / serialization |
+|-------|----------------------|--------------------------|
+| Request `page`, `per_page` | Scalar query values; normalized to integers | `1`, `25`; page is at least 1 and page size is clamped to `max_per_page` |
+| Request `search` | String | `""`; trimmed and limited to `max_search_length` |
+| Request `sort` | Comma-separated string; response query is `{ column: string, direction: "asc" | "desc" }[]` | No sort entries; prefix a column with `-` for descending |
+| Request `searches` | Keyed object; response query is `{ column: string, value: string }[]` | Empty or null values are omitted |
+| Request `filters` | Keyed object; response query is `{ column: string, value: scalar | scalar[] }[]` | Empty or null values are omitted; nested arrays are rejected |
+| Response `data` | Array of row objects; individual property nullability follows the data | Contains declared columns and configured response keys only |
+| Response `meta` | `current_page`, `per_page`, `total`, `last_page`: integers; `from`, `to`: integer or `null` | Empty results have `from` and `to` as `null`; `last_page` is at least 1 |
+| Response `columns` | Array of `{ name: string, label: string, searchable: boolean, sortable: boolean, filterable: boolean, hidden: boolean, filter_type: string|null, filter_options: object[], align: string }` | Backend always emits all fields; frontend keeps `filter_type`, `filter_options`, and `align` optional for older payloads |
+| Response `config` | `debounce`, `max_sorts`: integers; `per_page_options`: integer array; `query_keys`: string map | Defaults: `300`, `10`, `[10, 25, 50, 100]`, and the standard query parameter names; frontend keeps `max_sorts` and `query_keys` optional for older payloads |
+
+Missing or non-scalar pagination, global-search, and sort values use defaults. Invalid column capabilities and malformed nested filter arrays produce request validation errors (422 for JSON requests; redirects with a `query` error for session-backed Inertia requests). Scalar filter semantics are documented in [Filter Value Semantics](#filter-value-semantics).
+
+The `query` object contains the effective normalized request state; for example, `query.per_page` matches `meta.per_page`, and an applied `defaultSort()` is included in `query.sort`. Row values preserve database nullability, while the generic frontend row type is supplied by the consumer.
+
+The shared fixtures in `tests/Fixtures/contracts/` are the source of truth for representative request normalization, successful responses, and validation errors. Both test suites load these JSON files directly. When intentionally changing wire behavior, update the shared fixture once after confirming the public backend and frontend behavior, then run `composer test:contract` and `npm run test:contract`. Do not change a fixture merely to make one side pass; first investigate any conformance difference.
+
 ## Optional: Reusable UsersDataTable Component
 
 For projects with multiple user tables, extract a reusable component:
@@ -1289,10 +1309,12 @@ The package uses portable SQL constructs where possible, but search, filtering a
 
 ```bash
 composer test
+composer test:contract
 npm ci
 npm run build
 npm run lint
 npm test
+npm run test:contract
 npm run test:compiler
 ```
 
