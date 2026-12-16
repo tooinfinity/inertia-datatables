@@ -32,6 +32,9 @@ jobs:
       - name: Build frontend workspaces
         run: npm run build
 
+      - name: Run frontend contract tests
+        run: npm run test:contract
+
       - name: Run frontend tests
         run: npm run typecheck && npm test && npm run test:compiler
 
@@ -134,6 +137,9 @@ jobs:
           printf '{"require":{"php":"^8.3","laravel/framework":"%s"}}\n' "$FRAMEWORK_FLOOR" > "$compat_dir/composer.json"
           composer update --working-dir="$compat_dir" --no-blocking --prefer-lowest --prefer-stable --prefer-dist --no-interaction --no-progress --no-scripts
           php tests/compatibility/illuminate-expression-floor.php "$compat_dir/vendor/autoload.php"
+
+      - name: Contract Tests
+        run: composer test:contract
 
       # Run repository-wide static checks once on the canonical Linux matrix
       # environment instead of reinstalling dependencies in a separate job.

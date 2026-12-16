@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "lint": "eslint .",
     "test": "vitest run",
+    "test:contract": "vitest run --config vitest.contract.config.ts",
     "test:watch": "vitest",
     "test:compiler": "vitest run --config vitest.compiler.config.ts",
     "bench": "vitest bench --run",

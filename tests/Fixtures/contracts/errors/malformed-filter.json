@@ -1,0 +1,21 @@
+{
+  "http_json": {
+    "query": "filters[status][0][nested]=active",
+    "status": 422,
+    "response": {
+      "message": "Invalid filter value for column [filter]: \"Nested arrays are not allowed\"",
+      "errors": {
+        "query": [
+          "Invalid filter value for column [filter]: \"Nested arrays are not allowed\""
+        ]
+      }
+    }
+  },
+  "inertia": {
+    "status": 302,
+    "redirect": "/users",
+    "errors": {
+      "query": "Invalid filter value for column [filter]: \"Nested arrays are not allowed\""
+    }
+  }
+}
