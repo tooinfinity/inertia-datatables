@@ -5,7 +5,12 @@ import requestsFixture from '../../../../tests/Fixtures/contracts/requests.json'
 import emptyResponseFixture from '../../../../tests/Fixtures/contracts/responses/empty.json';
 import responseFixture from '../../../../tests/Fixtures/contracts/responses/standard.json';
 import errorFixture from '../../../../tests/Fixtures/contracts/errors/malformed-filter.json';
-import type { DataTableErrors, DataTableResponse } from './types';
+import type {
+    DataTableColumnAlign,
+    DataTableColumnFilterType,
+    DataTableErrors,
+    DataTableResponse,
+} from './types';
 import { useDataTable } from './use-data-table';
 
 vi.mock('@inertiajs/react', () => ({
@@ -20,10 +25,40 @@ type ContractRow = {
     status: string;
 };
 
-// JSON imports widen string literals (such as column alignment), so assert the
-// public payload type here; the shared fixtures remain the values under test.
-const response = responseFixture as DataTableResponse<ContractRow>;
-const emptyResponse = emptyResponseFixture as DataTableResponse<ContractRow>;
+// JSON imports widen string literals, so validate enum fields before checking
+// the complete fixture against the public response contract with `satisfies`.
+function columnAlign(value: string): DataTableColumnAlign {
+    if (value === 'left' || value === 'center' || value === 'right') {
+        return value;
+    }
+
+    throw new Error(`Unsupported column alignment: ${value}`);
+}
+
+function columnFilterType(value: string | null): DataTableColumnFilterType | null {
+    if (value === null || value === 'text' || value === 'select' || value === 'multi_select' || value === 'boolean') {
+        return value;
+    }
+
+    throw new Error(`Unsupported column filter type: ${value}`);
+}
+
+const response = {
+    ...responseFixture,
+    columns: responseFixture.columns.map((column) => ({
+        ...column,
+        align: columnAlign(column.align),
+        filter_type: columnFilterType(column.filter_type),
+    })),
+} satisfies DataTableResponse<ContractRow>;
+const emptyResponse = {
+    ...emptyResponseFixture,
+    columns: emptyResponseFixture.columns.map((column) => ({
+        ...column,
+        align: columnAlign(column.align),
+        filter_type: columnFilterType(column.filter_type),
+    })),
+} satisfies DataTableResponse<ContractRow>;
 const request = requestsFixture.feature_rich;
 const latestVisit = () => (router.visit as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
 

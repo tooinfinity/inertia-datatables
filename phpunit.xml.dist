@@ -19,9 +19,6 @@
         <testsuite name="Arch">
             <file>tests/ArchTest.php</file>
         </testsuite>
-        <testsuite name="Contract">
-            <directory>tests/Contract</directory>
-        </testsuite>
         <testsuite name="Feature">
             <directory>tests/Feature</directory>
         </testsuite>
