@@ -86,7 +86,7 @@ vi.mock('@/components/ui/dropdown-menu', () => ({
         return <div {...props} onPointerDown={handlePointerDown}>{children}</div>;
     },
     DropdownMenuContent: ({ children, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
-        <div {...props}>{children}</div>
+        <div {...props} role="menu">{children}</div>
     ),
     DropdownMenuItem: ({
         children,
@@ -280,7 +280,7 @@ describe('DataTable customization', () => {
             />
         );
 
-        expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+        expect(screen.getAllByRole('menuitemcheckbox')).toHaveLength(3);
     });
 
     it('calls onRowClick with the clicked row', () => {
@@ -667,7 +667,7 @@ describe('DataTable customization', () => {
 
         // open the column visibility menu and hide the "Status" column
         fireEvent.click(screen.getByRole('button', { name: /Columns/ }));
-        const checkboxes = screen.getAllByRole('checkbox');
+        const checkboxes = screen.getAllByRole('menuitemcheckbox');
         fireEvent.click(checkboxes[2]); // Status column
 
         const emptyRow = screen.getByText('No results found').closest('tr')!;

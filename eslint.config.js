@@ -6,9 +6,15 @@ import globals from 'globals';
 
 export default tseslint.config(
     {
-        ignores: ['build', 'node_modules', 'vendor', 'workbench', '.git', 'dist', 'public', '**/*.test.{ts,tsx}', 'vitest.setup.tsx', 'vitest.compiler.config.ts', 'vitest.contract.config.ts', 'eslint.config.js'],
+        ignores: ['build', 'node_modules', 'vendor', 'workbench', '.git', '**/dist/**', 'public', 'tests/Fixtures/npm-consumer/**', 'tests/Fixtures/registry-consumer/**', '**/*.test.{ts,tsx}', 'vitest.setup.tsx', 'vitest.compiler.config.ts', 'vitest.contract.config.ts', 'eslint.config.js'],
     },
     js.configs.recommended,
+    {
+        files: ['**/*.mjs'],
+        languageOptions: {
+            globals: globals.node,
+        },
+    },
     ...tseslint.configs.recommended,
     {
         files: ['**/*.{ts,tsx}'],

@@ -10,7 +10,7 @@ Server-side DataTables for Laravel + Inertia 3 with React 19, TanStack Table v9,
 
 ## Frontend architecture
 
-The root npm package is the private workspace coordinator; `packages/core` and `packages/react` are private workspace packages, not separately published npm distributions.
+The root npm package is a private workspace coordinator. `packages/core` remains private; `packages/react` is published as `@tooinfinity/inertia-datatables-react`.
 
 The frontend workspace is split by ownership:
 
@@ -19,7 +19,7 @@ The frontend workspace is split by ownership:
 - React source imports the shared contract through the root TypeScript alias `@/components/data-table/contracts`, which resolves to `packages/core/src/contracts.ts`. This keeps the registry output self-contained: shadcn installs that contract file with the component and does not require a private npm package. Consequently, React's separation from core is currently enforced by source ownership and the TypeScript alias, not by an npm workspace dependency; the core package entry point exists but React does not consume it through the workspace dependency graph.
 - The root `registry.json` remains the shadcn registry source of truth and reads the React package sources directly. `public/r/` is generated distribution output, not another implementation.
 
-Future adapters should depend on core contracts and keep their framework-specific UI independent. Each adapter must declare and test its npm workspace dependency on core explicitly rather than treating React's registry-specific source alias as a package-level integration pattern. The Laravel backend under `src/` remains separate from the frontend workspaces.
+The React npm build includes the framework-neutral contract declarations and bundles the local compatibility shims from the same source tree. Its public API is the package root (`@tooinfinity/inertia-datatables-react`); React, React DOM, Inertia React, and TanStack Table are consumer-provided peer dependencies. The registry path remains independent: shadcn installs copied source files and registry dependencies, which consumers own and can customize. The Laravel backend under `src/` remains separate from the frontend workspaces.
 
 ## Installation
 
@@ -35,19 +35,80 @@ Publish the configuration file:
 php artisan vendor:publish --tag="inertia-datatables-config"
 ```
 
-### Frontend (React + shadcn/ui)
+### Frontend (React + Inertia)
 
-Install the DataTable components via the shadcn registry:
+The frontend adapter supports two independent installation models. Choose npm for package-managed components, or the shadcn registry to receive editable source files.
+
+#### npm package
+
+Install the maintained package with its application-level peer dependencies:
 
 ```bash
-# For Laravel projects (installs to resources/js/components/)
-npx shadcn@latest add https://raw.githubusercontent.com/tooinfinity/inertia-datatables/main/public/r/data-table.json
+npm install @tooinfinity/inertia-datatables-react react react-dom @inertiajs/react @tanstack/react-table @radix-ui/react-dropdown-menu
+npm install --save-dev @types/react
+```
 
-# Or from local path if cloning the repo
+Import the component and public types from the package root:
+
+```tsx
+import { DataTable, type DataTableResponse } from '@tooinfinity/inertia-datatables-react';
+```
+
+Supported peer versions are React/React DOM 19, Inertia React 3, TanStack Table 9, and Radix Dropdown Menu `^2.3.0`. The package ships ESM JavaScript and TypeScript declarations; it currently exposes only the package-root entry point. Its compatibility shims and shared core contract are included in the build, so npm consumers do not need a shadcn setup or a private workspace package. Components are package-managed and receive updates through npm releases.
+
+The components use Tailwind utility classes. With Tailwind CSS v4, register the installed package as a source in your application stylesheet (adjust the relative path if the stylesheet is elsewhere):
+
+```css
+@import "tailwindcss";
+@source "../node_modules/@tooinfinity/inertia-datatables-react";
+
+@theme {
+  --color-background: #ffffff;
+  --color-foreground: #171717;
+  --color-primary: #171717;
+  --color-primary-foreground: #fafafa;
+  --color-accent: #f5f5f5;
+  --color-muted: #f5f5f5;
+  --color-muted-foreground: #737373;
+  --color-destructive: #dc2626;
+}
+```
+
+The theme defines the semantic colors used by the components. Adjust these values to match your application. Without the source registration or these color tokens, Tailwind may omit component styles or the semantic color utilities.
+
+#### shadcn registry
+
+The registry copies editable component source files into your application (for Laravel projects, files are placed under `resources/js/components/`). To use the short command, add this registry namespace to your shadcn `components.json`:
+
+```json
+{
+  "registries": {
+    "@inertia-datatables": "https://raw.githubusercontent.com/tooinfinity/inertia-datatables/main/public/r/{name}.json"
+  }
+}
+```
+
+Then install the item:
+
+```bash
+npx shadcn@latest add @inertia-datatables/data-table
+```
+
+The configured URL follows the repository's default branch. For a reproducible version-pinned install, use the release tag's registry JSON URL directly instead (replace `v0.2.1` with the desired tag):
+
+```bash
+npx shadcn@latest add https://raw.githubusercontent.com/tooinfinity/inertia-datatables/v0.2.1/public/r/data-table.json
+```
+
+For local development, the generated artifact can also be installed from a checkout:
+
+```bash
 npx shadcn@latest add ./path/to/inertia-datatables/public/r/data-table.json
 ```
 
-This will install the complete DataTable feature into your Laravel application:
+Registry installation requires a React + Inertia application and an initialized shadcn project with a valid `components.json`. It copies source into your project; you own and may customize those files independently. The CLI installs the registry's TanStack Table and Inertia dependencies and its declared shadcn primitives.
+
+The registry item includes:
 
 - `resources/js/components/data-table/index.ts`
 - `resources/js/components/data-table/data-table.tsx`
@@ -62,7 +123,7 @@ This will install the complete DataTable feature into your Laravel application:
 - `resources/js/components/data-table/cell-formatters.ts`
 - `resources/js/components/ui/table.tsx`
 
-Required shadcn primitives (auto-installed as registry dependencies):
+Required shadcn primitives (automatically installed for the registry method):
 - `button`
 - `input`
 - `dropdown-menu`
@@ -71,7 +132,7 @@ Required shadcn primitives (auto-installed as registry dependencies):
 - `table`
 - `skeleton`
 
-Required npm dependencies (auto-installed):
+Registry npm dependencies (automatically installed for the registry method):
 - `@tanstack/react-table@^9.3.1` (TanStack Table v9)
 - `@inertiajs/react`
 
@@ -1361,6 +1422,16 @@ Performance is tracked with [CodSpeed](https://app.codspeed.io/tooinfinity/inert
 - Backend: `benchmarks/php/datatable.php` boots Testbench on an in-memory SQLite database and handles DataTable requests (default request, search + sort + filters, relation column). The scenarios are listed in `codspeed.yaml`. Run them with `composer bench`, which needs the [CodSpeed CLI](https://codspeed.io/docs/cli).
 
 To measure the frontend benchmarks with CodSpeed locally, run `codspeed run -m simulation -- npm run bench`.
+
+### Frontend version compatibility
+
+The React npm package version is maintained manually and published manually; it is not synchronized automatically with Composer versions or Git tags. Compatibility is tracked by the shared response contract, not by matching version numbers:
+
+| React adapter release | Laravel package version | Compatibility |
+| --- | --- | --- |
+| `0.1.0` | `0.2.1` | Initial npm adapter release; supports the response contract provided by Laravel package 0.2.1. |
+
+Update this table when a React adapter release changes its required backend contract. The registry artifacts committed at a release tag provide the matching source snapshot for that tag. The unpinned registry namespace resolves the default branch; use the tag-pinned JSON URL above when consumers need a reproducible registry version. Registry consumers manage copied source independently after installation.
 
 ### Registry artifacts
 

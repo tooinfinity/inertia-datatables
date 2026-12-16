@@ -49,6 +49,40 @@ jobs:
           git diff --exit-code public/r
           test -z "$(git ls-files --others --exclude-standard -- public/r)"
 
+  npm-package:
+    name: npm Package Consumer
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: ./.github/actions/setup-node
+
+      - name: Verify npm package with clean consumer
+        run: npm ci && npm run test:npm-package
+
+  registry-consumer:
+    name: shadcn Registry Consumer
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Setup Node
+        uses: ./.github/actions/setup-node
+
+      - name: Install registry build dependencies
+        run: npm ci
+
+      - name: Build registry artifacts
+        run: npm run registry:build
+
+      - name: Install generated registry item in clean consumer
+        run: npm run test:registry-consumer
+
   tests:
     runs-on: ${{ matrix.os }}
 
