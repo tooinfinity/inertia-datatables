@@ -54,7 +54,7 @@ Import the component and public types from the package root:
 import { DataTable, type DataTableResponse } from '@tooinfinity/inertia-datatables-react';
 ```
 
-Supported peer versions are React/React DOM 19, Inertia React 3, TanStack Table 9, and Radix Dropdown Menu 2. The package ships ESM JavaScript and TypeScript declarations; it currently exposes only the package-root entry point. Its compatibility shims and shared core contract are included in the build, so npm consumers do not need a shadcn setup or a private workspace package. Components are package-managed and receive updates through npm releases.
+Supported peer versions are React/React DOM 19, Inertia React 3, TanStack Table 9, and Radix Dropdown Menu `^2.3.0`. The package ships ESM JavaScript and TypeScript declarations; it currently exposes only the package-root entry point. Its compatibility shims and shared core contract are included in the build, so npm consumers do not need a shadcn setup or a private workspace package. Components are package-managed and receive updates through npm releases.
 
 The components use Tailwind utility classes. With Tailwind CSS v4, register the installed package as a source in your application stylesheet (adjust the relative path if the stylesheet is elsewhere):
 
