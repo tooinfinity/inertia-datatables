@@ -14,8 +14,9 @@
     "test:contract": "vitest run --config vitest.contract.config.ts",
     "test:watch": "vitest",
     "test:compiler": "vitest run --config vitest.compiler.config.ts",
+    "test:npm-package": "node scripts/verify-npm-package.mjs",
     "bench": "vitest bench --run",
-    "build": "tsc && vite build",
+    "build": "tsc && npm run build --workspace=@tooinfinity/inertia-datatables-react",
     "preregistry:build": "node -e \"require('node:fs').rmSync('public/r', { recursive: true, force: true })\"",
     "registry:build": "shadcn build",
     "registry:validate": "shadcn registry validate"

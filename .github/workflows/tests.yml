@@ -32,6 +32,9 @@ jobs:
       - name: Build frontend workspaces
         run: npm run build
 
+      - name: Verify npm package with clean consumer
+        run: npm run test:npm-package
+
       - name: Run frontend contract tests
         run: npm run test:contract
 

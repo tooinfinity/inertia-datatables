@@ -1,17 +1,42 @@
 {
   "name": "@tooinfinity/inertia-datatables-react",
   "version": "0.1.0",
-  "private": true,
+  "description": "React DataTable adapter for Laravel Inertia applications",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/tooinfinity/inertia-datatables.git",
+    "directory": "packages/react"
+  },
+  "homepage": "https://github.com/tooinfinity/inertia-datatables#readme",
+  "bugs": {
+    "url": "https://github.com/tooinfinity/inertia-datatables/issues"
+  },
   "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/types/packages/react/src/data-table/index.d.ts",
   "exports": {
     ".": {
-      "types": "./src/data-table/index.ts",
-      "import": "./src/data-table/index.ts"
+      "types": "./dist/types/packages/react/src/data-table/index.d.ts",
+      "import": "./dist/index.js"
     }
+  },
+  "files": [
+    "dist/index.js",
+    "dist/types/packages"
+  ],
+  "sideEffects": false,
+  "publishConfig": {
+    "access": "public"
+  },
+  "scripts": {
+    "build": "vite build --config ../../vite.config.ts --outDir dist && tsc -p tsconfig.build.json && node scripts/rewrite-contract-imports.mjs"
   },
   "peerDependencies": {
     "@inertiajs/react": "^3.0.0",
     "@tanstack/react-table": "^9.0.0",
+    "@types/react": "^19.0.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   }

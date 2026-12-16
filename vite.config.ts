@@ -19,10 +19,16 @@ export default defineConfig({
     lib: {
       entry: path.resolve(__dirname, 'packages/react/src/data-table/index.ts'),
       name: 'DataTable',
-      fileName: 'data-table',
+      fileName: 'index',
+      formats: ['es'],
     },
     rollupOptions: {
-      external: ['react', 'react-dom', '@inertiajs/react', '@tanstack/react-table'],
+      external: [
+        /^react(?:\/.*)?$/,
+        'react-dom',
+        '@inertiajs/react',
+        '@tanstack/react-table',
+      ],
       output: {
         globals: {
           react: 'React',
