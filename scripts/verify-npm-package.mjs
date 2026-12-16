@@ -9,15 +9,15 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 const fixtureSource = path.join(repositoryRoot, 'tests/Fixtures/npm-consumer');
 const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), 'inertia-datatables-npm-'));
 
-function run(command, args, cwd) {
-  const result = spawnSync(command, args, {
+function run(args, cwd) {
+  const result = spawnSync(process.execPath, [process.env.npm_execpath, ...args], {
     cwd,
     encoding: 'utf8',
     stdio: 'inherit',
   });
 
   if (result.status !== 0) {
-    throw new Error(`${command} ${args.join(' ')} failed with status ${result.status}`);
+    throw new Error(`npm ${args.join(' ')} failed with status ${result.status}`);
   }
 
   return result;
@@ -30,8 +30,8 @@ try {
   await mkdir(packDirectory, { recursive: true });
 
   const pack = spawnSync(
-    'npm',
-    ['pack', '--workspace=@tooinfinity/inertia-datatables-react', '--pack-destination', packDirectory, '--json'],
+    process.execPath,
+    [process.env.npm_execpath, 'pack', '--workspace=@tooinfinity/inertia-datatables-react', '--pack-destination', packDirectory, '--json'],
     { cwd: repositoryRoot, encoding: 'utf8' }
   );
 
@@ -40,19 +40,22 @@ try {
     throw new Error(`npm pack failed with status ${pack.status}`);
   }
 
-  const [archive] = JSON.parse(pack.stdout);
+  const packJsonStart = pack.stdout.lastIndexOf('\n[');
+  const packOutput = packJsonStart === -1 ? pack.stdout : pack.stdout.slice(packJsonStart + 1);
+  const [archive] = JSON.parse(packOutput);
   assert.ok(archive, 'npm pack should return package metadata');
   assert.ok(archive.files.some(({ path: filePath }) => filePath === 'dist/index.js'));
   assert.ok(archive.files.some(({ path: filePath }) => filePath.endsWith('/index.d.ts')));
+  assert.ok(archive.files.some(({ path: filePath }) => filePath === 'LICENSE.md'));
   assert.ok(
-    archive.files.every(({ path: filePath }) => filePath === 'package.json' || filePath.startsWith('dist/')),
-    'the package should contain only metadata and built distribution files'
+    archive.files.every(({ path: filePath }) => filePath === 'package.json' || filePath === 'LICENSE.md' || filePath.startsWith('dist/')),
+    'the package should contain only metadata, the license, and built distribution files'
   );
 
   const tarballPath = path.join(packDirectory, archive.filename);
   const bundle = await readFile(path.join(repositoryRoot, 'packages/react/dist/index.js'), 'utf8');
 
-  for (const peer of ['react', 'react/jsx-runtime', '@inertiajs/react', '@tanstack/react-table']) {
+  for (const peer of ['react', 'react/jsx-runtime', '@inertiajs/react', '@tanstack/react-table', '@radix-ui/react-dropdown-menu']) {
     assert.ok(bundle.includes(`from "${peer}"`), `${peer} should remain external`);
   }
 
@@ -66,9 +69,9 @@ try {
   packageJson.devDependencies['@tooinfinity/inertia-datatables-react'] = `file:${tarballPath}`;
   await writeFile(consumerPackage, `${JSON.stringify(packageJson, null, 2)}\n`);
 
-  run('npm', ['install', '--no-audit', '--no-fund'], consumerDirectory);
-  run('npm', ['run', 'typecheck'], consumerDirectory);
-  run('npm', ['run', 'build'], consumerDirectory);
+  run(['install', '--no-audit', '--no-fund'], consumerDirectory);
+  run(['run', 'typecheck'], consumerDirectory);
+  run(['run', 'build'], consumerDirectory);
 
   const cssFiles = await readdir(path.join(consumerDirectory, 'dist', 'assets'));
   const css = (await Promise.all(

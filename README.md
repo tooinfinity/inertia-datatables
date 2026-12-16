@@ -44,7 +44,8 @@ The frontend adapter supports two independent installation models. Choose npm fo
 Install the maintained package with its application-level peer dependencies:
 
 ```bash
-npm install @tooinfinity/inertia-datatables-react react react-dom @inertiajs/react @tanstack/react-table
+npm install @tooinfinity/inertia-datatables-react react react-dom @inertiajs/react @tanstack/react-table @radix-ui/react-dropdown-menu
+npm install --save-dev @types/react
 ```
 
 Import the component and public types from the package root:
@@ -53,16 +54,27 @@ Import the component and public types from the package root:
 import { DataTable, type DataTableResponse } from '@tooinfinity/inertia-datatables-react';
 ```
 
-Supported peer versions are React/React DOM 19, Inertia React 3, and TanStack Table 9. The package ships ESM JavaScript and TypeScript declarations; it currently exposes only the package-root entry point. Its local compatibility shims and shared core contract are included in the build, so npm consumers do not need a shadcn setup or a private workspace package. Components are package-managed and receive updates through npm releases.
+Supported peer versions are React/React DOM 19, Inertia React 3, TanStack Table 9, and Radix Dropdown Menu 2. The package ships ESM JavaScript and TypeScript declarations; it currently exposes only the package-root entry point. Its compatibility shims and shared core contract are included in the build, so npm consumers do not need a shadcn setup or a private workspace package. Components are package-managed and receive updates through npm releases.
 
 The components use Tailwind utility classes. With Tailwind CSS v4, register the installed package as a source in your application stylesheet (adjust the relative path if the stylesheet is elsewhere):
 
 ```css
 @import "tailwindcss";
 @source "../node_modules/@tooinfinity/inertia-datatables-react";
+
+@theme {
+  --color-background: #ffffff;
+  --color-foreground: #171717;
+  --color-primary: #171717;
+  --color-primary-foreground: #fafafa;
+  --color-accent: #f5f5f5;
+  --color-muted: #f5f5f5;
+  --color-muted-foreground: #737373;
+  --color-destructive: #dc2626;
+}
 ```
 
-Without this source registration, Tailwind's automatic detection can omit utility styles from dependencies.
+The theme defines the semantic colors used by the components. Adjust these values to match your application. Without the source registration or these color tokens, Tailwind may omit component styles or the semantic color utilities.
 
 #### shadcn registry
 
