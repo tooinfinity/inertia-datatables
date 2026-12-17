@@ -25,9 +25,33 @@ The React npm build includes the framework-neutral contract declarations and bun
 
 ### Upgrading from `tooinfinity/inertia-datatables`
 
-This is a breaking package-identity change. Remove the old Composer package, install `tooinfinity/laravel-datatable`, change PHP imports to `TooInfinity\LaravelDataTable`, and rename `config/inertia-datatables.php` to `config/laravel-datatable.php`. The old namespace and config key are not supported as aliases or fallbacks. Do not install both Composer package names together.
+This is a breaking package-identity change. Remove the old Composer package and install the renamed package:
 
-If you use the React npm package, replace `@tooinfinity/inertia-datatables-react` with `@tooinfinity/laravel-datatable-react` and update Tailwind's `@source` path. If you use the short shadcn command, rename the registry namespace in `components.json` from `@inertia-datatables` to `@laravel-datatable`; copied component source does not need to be reinstalled.
+```bash
+composer remove tooinfinity/inertia-datatables
+composer require tooinfinity/laravel-datatable
+```
+
+Update PHP imports from `TooInfinity\InertiaDataTables` to `TooInfinity\LaravelDataTable`. Rename `config/inertia-datatables.php` to `config/laravel-datatable.php` and migrate any application references to the new config key. For example:
+
+```php
+// Before
+config('inertia-datatables.default_per_page');
+
+// After
+config('laravel-datatable.default_per_page');
+```
+
+The old namespace and config key are not supported as aliases or fallbacks. Do not install both Composer package names together.
+
+If you use the React npm package, replace it with the renamed package:
+
+```bash
+npm uninstall @tooinfinity/inertia-datatables-react
+npm install @tooinfinity/laravel-datatable-react
+```
+
+Also update Tailwind's `@source` path to the new package name. If you use the short shadcn command, rename the registry namespace in `components.json` from `@inertia-datatables` to `@laravel-datatable`; copied component source does not need to be reinstalled.
 
 ### Backend (Laravel)
 
