@@ -14,7 +14,6 @@ use TooInfinity\LaravelDataTable\Exceptions\InvalidSortException;
 use TooInfinity\LaravelDataTable\Filtering\Filter;
 use TooInfinity\LaravelDataTable\Filtering\FilterCollection;
 use TooInfinity\LaravelDataTable\Processing\TableColumns;
-use TooInfinity\LaravelDataTable\QueryConfig;
 use TooInfinity\LaravelDataTable\Searching\Search;
 use TooInfinity\LaravelDataTable\Searching\SearchCollection;
 use TooInfinity\LaravelDataTable\Sorting\Sort;
