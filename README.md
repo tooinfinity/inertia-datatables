@@ -25,6 +25,7 @@ php artisan vendor:publish --tag="laravel-datatable-config"
 Build a table from an Eloquent or Query Builder query, then return its response as an Inertia prop:
 
 ```php
+use App\Models\User;
 use TooInfinity\LaravelDataTable\Column;
 use TooInfinity\LaravelDataTable\DataTable;
 
