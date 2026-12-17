@@ -1,0 +1,16 @@
+title: Laravel DataTable
+description: Server-side data tables for Laravel and Inertia
+url: https://tooinfinity.github.io
+baseurl: /laravel-datatable
+theme: minima
+markdown: kramdown
+kramdown:
+  input: GFM
+header_pages:
+  - index.md
+  - getting-started.md
+  - backend.md
+  - frontend.md
+  - configuration.md
+  - contract.md
+  - compatibility.md
