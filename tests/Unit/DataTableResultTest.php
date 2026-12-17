@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Pagination\LengthAwarePaginator;
-use TooInfinity\InertiaDataTables\DataTableResult;
+use TooInfinity\LaravelDataTable\DataTableResult;
 
 $makeResult = (static fn (object $row): DataTableResult => new DataTableResult(
     paginator: new LengthAwarePaginator([$row], 1, 10, 1),

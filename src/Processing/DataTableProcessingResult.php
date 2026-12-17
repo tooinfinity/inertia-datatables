@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Processing;
+namespace TooInfinity\LaravelDataTable\Processing;
 
 use Closure;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;

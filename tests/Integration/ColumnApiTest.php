@@ -7,15 +7,15 @@ use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Exceptions\DuplicateColumnException;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
-use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
-use TooInfinity\InertiaDataTables\Searching\SearchCollection;
-use TooInfinity\InertiaDataTables\Sorting\Sort;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Exceptions\DuplicateColumnException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidColumnException;
+use TooInfinity\LaravelDataTable\Filtering\FilterCollection;
+use TooInfinity\LaravelDataTable\Searching\SearchCollection;
+use TooInfinity\LaravelDataTable\Sorting\Sort;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
 use Workbench\App\Models\Post;
 use Workbench\App\Models\User;
 
@@ -87,7 +87,7 @@ function assertInvalidRelationRejectedBeforeDataTableQueries(
         $executedQueries[] = $query->sql;
     });
 
-    expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query($query)
+    expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query($query)
         ->columns([
             Column::make('relation_value')->relation($relation, 'name'),
         ])
@@ -194,7 +194,7 @@ describe('Column API: database fields', function (): void {
     it('rejects an aliased database field that conflicts with the response column name', function (): void {
         createPost('First post', 'Ada Lovelace');
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->columns([
                 Column::make('author_name')->field('name as user_name'),
             ])
@@ -399,7 +399,7 @@ describe('Column API: relationships', function (): void {
                 Column::make('author_name')->relation('user', 'name')->searchable(),
             ])
             ->handle(datatableRequest('', [], [
-                new TooInfinity\InertiaDataTables\Searching\Search('author_name', 'Lovelace'),
+                new TooInfinity\LaravelDataTable\Searching\Search('author_name', 'Lovelace'),
             ]));
 
         expect($result->paginator->total())->toBe(1);
@@ -495,7 +495,7 @@ describe('Column API: relationships', function (): void {
                 Column::make('author_name')->relation('user', 'name')->filterable(),
             ])
             ->handle(datatableRequest('', [], [], [
-                new TooInfinity\InertiaDataTables\Filtering\Filter('author_name', 'Grace Hopper'),
+                new TooInfinity\LaravelDataTable\Filtering\Filter('author_name', 'Grace Hopper'),
             ]));
 
         expect($result->paginator->total())->toBe(1);
@@ -503,7 +503,7 @@ describe('Column API: relationships', function (): void {
     });
 
     it('rejects a relation column on a query builder', function (): void {
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(DB::table('posts'))
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(DB::table('posts'))
             ->columns([
                 Column::make('author_name')->relation('user', 'name')->searchable(),
             ])
@@ -612,7 +612,7 @@ describe('Column API: relationships', function (): void {
             }
         };
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query($model->newQuery())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query($model->newQuery())
             ->columns([
                 Column::make('relation_value')->relation('brokenRelation', 'name'),
             ])
@@ -640,7 +640,7 @@ describe('Column API: relationships', function (): void {
             }
         };
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query($model->newQuery())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query($model->newQuery())
             ->columns([
                 Column::make('relation_value')->relation('brokenRelation', 'name'),
             ])
@@ -659,7 +659,7 @@ describe('Column API: relationships', function (): void {
             }
         };
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query($model->newQuery())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query($model->newQuery())
             ->columns([
                 Column::make('relation_value')->relation('invalidReturnType', 'name'),
             ])
@@ -761,7 +761,7 @@ describe('Column API: computed columns', function (): void {
                     ->value(fn (Post $post): int => strlen($post->title)),
             ])
             ->handle(datatableRequest('', [], [], [
-                new TooInfinity\InertiaDataTables\Filtering\Filter('title_length', '5'),
+                new TooInfinity\LaravelDataTable\Filtering\Filter('title_length', '5'),
             ]));
 
         expect($result->paginator->total())->toBe(1);
@@ -781,7 +781,7 @@ describe('Column API: computed columns', function (): void {
                     ->value(fn (object $row): int => strlen((string) $row->title)),
             ])
             ->handle(datatableRequest('', [], [], [
-                new TooInfinity\InertiaDataTables\Filtering\Filter('title_length', '4'),
+                new TooInfinity\LaravelDataTable\Filtering\Filter('title_length', '4'),
             ]));
 
         expect($result->paginator->total())->toBe(1);
@@ -793,30 +793,30 @@ describe('Column API: column validation', function (): void {
     it('still rejects unknown columns', function (): void {
         createPost('First post', 'Ada Lovelace');
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->columns([
                 Column::make('title')->sortable(),
             ])
             ->handle(datatableRequest('', [new Sort('unknown', 'asc')])))
-            ->toThrow(TooInfinity\InertiaDataTables\Exceptions\InvalidSortException::class);
+            ->toThrow(TooInfinity\LaravelDataTable\Exceptions\InvalidSortException::class);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->columns([
                 Column::make('title')->searchable(),
             ])
             ->handle(datatableRequest('', [], [
-                new TooInfinity\InertiaDataTables\Searching\Search('unknown', 'value'),
+                new TooInfinity\LaravelDataTable\Searching\Search('unknown', 'value'),
             ])))
             ->toThrow(InvalidColumnException::class);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->columns([
                 Column::make('title')->filterable(),
             ])
             ->handle(datatableRequest('', [], [], [
-                new TooInfinity\InertiaDataTables\Filtering\Filter('unknown', 'value'),
+                new TooInfinity\LaravelDataTable\Filtering\Filter('unknown', 'value'),
             ])))
-            ->toThrow(TooInfinity\InertiaDataTables\Exceptions\InvalidFilterException::class);
+            ->toThrow(TooInfinity\LaravelDataTable\Exceptions\InvalidFilterException::class);
     });
 
     it('does not expose attributes that are not declared', function (): void {
@@ -905,7 +905,7 @@ describe('Column API: duplicate identifiers', function (): void {
     it('rejects two columns with the same identifier', function (): void {
         createPost('First post', 'Ada Lovelace', 'published');
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->columns([
                 Column::make('title'),
                 Column::make('title'),
@@ -917,7 +917,7 @@ describe('Column API: duplicate identifiers', function (): void {
     it('rejects the same identifier with a different label', function (): void {
         createPost('First post', 'Ada Lovelace', 'published');
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->columns([
                 Column::make('title'),
                 Column::make('title')->label('Different label'),
@@ -929,7 +929,7 @@ describe('Column API: duplicate identifiers', function (): void {
     it('rejects the same identifier with different visibility', function (): void {
         createPost('First post', 'Ada Lovelace', 'published');
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->columns([
                 Column::make('title'),
                 Column::make('title')->hidden(),
@@ -941,7 +941,7 @@ describe('Column API: duplicate identifiers', function (): void {
     it('rejects the same identifier with different sorting capability', function (): void {
         createPost('First post', 'Ada Lovelace', 'published');
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->columns([
                 Column::make('title'),
                 Column::make('title')->sortable(),
@@ -953,7 +953,7 @@ describe('Column API: duplicate identifiers', function (): void {
     it('rejects deterministically when three declarations contain a duplicate', function (): void {
         createPost('First post', 'Ada Lovelace', 'published');
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->columns([
                 Column::make('title'),
                 Column::make('status'),
@@ -993,7 +993,7 @@ describe('Column API: duplicate identifiers', function (): void {
     });
 
     it('rejects duplicate identifiers with the query builder', function (): void {
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(DB::table('posts'))
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(DB::table('posts'))
             ->columns([
                 Column::make('title'),
                 Column::make('title'),
@@ -1010,7 +1010,7 @@ describe('Column API: duplicate identifiers', function (): void {
             $executed[] = 1;
         });
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->columns([
                 Column::make('title'),
                 Column::make('title'),
@@ -1024,7 +1024,7 @@ describe('Column API: duplicate identifiers', function (): void {
     it('rejects duplicates regardless of defaultSort configured before columns', function (): void {
         createPost('First post', 'Ada Lovelace', 'published');
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->defaultSort('title')
             ->columns([
                 Column::make('title')->sortable(),
@@ -1037,7 +1037,7 @@ describe('Column API: duplicate identifiers', function (): void {
     it('rejects duplicates regardless of defaultSort configured after columns', function (): void {
         createPost('First post', 'Ada Lovelace', 'published');
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => DataTable::query(Post::query())
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => DataTable::query(Post::query())
             ->columns([
                 Column::make('title'),
                 Column::make('title')->sortable(),

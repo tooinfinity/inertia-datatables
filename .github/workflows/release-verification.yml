@@ -69,7 +69,7 @@ jobs:
           # failures and indexing delays rather than failing a valid release.
           for attempt in $(seq 1 10); do
             if response="$(curl --fail --silent --show-error --location \
-              https://packagist.org/packages/tooinfinity/inertia-datatables.json 2>/dev/null)"; then
+              https://packagist.org/packages/tooinfinity/laravel-datatable.json 2>/dev/null)"; then
               if printf '%s' "$response" | EXPECTED_VERSION="$expected_version" node -e '
                 let body = "";
                 process.stdin.on("data", chunk => body += chunk);

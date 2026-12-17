@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Pagination\LengthAwarePaginator;
-use TooInfinity\InertiaDataTables\Processing\DataTableProcessingResult;
+use TooInfinity\LaravelDataTable\Processing\DataTableProcessingResult;
 
 $makeRow = (static fn (stdClass $counter): object => new class($counter)
 {

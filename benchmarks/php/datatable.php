@@ -17,10 +17,10 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 use Orchestra\Testbench\Foundation\Application;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\InertiaDataTablesServiceProvider;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\LaravelDataTableServiceProvider;
 use Workbench\App\Models\Post;
 use Workbench\App\Models\User;
 
@@ -105,7 +105,7 @@ if (! isset($scenarios[$scenarioName])) {
 }
 
 $app = Application::create(
-    options: ['extra' => ['providers' => [InertiaDataTablesServiceProvider::class]]],
+    options: ['extra' => ['providers' => [LaravelDataTableServiceProvider::class]]],
 );
 
 $app['config']->set('database.default', 'sqlite');

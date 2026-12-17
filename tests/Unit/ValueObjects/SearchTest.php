@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use TooInfinity\InertiaDataTables\Searching\Search;
+use TooInfinity\LaravelDataTable\Searching\Search;
 
 describe('Search', function (): void {
     it('creates a search with column and value', function (): void {

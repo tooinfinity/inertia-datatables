@@ -1,5 +1,5 @@
 {
-  "name": "@tooinfinity/inertia-datatables-frontend",
+  "name": "@tooinfinity/laravel-datatable-frontend",
   "version": "0.1.0",
   "private": true,
   "type": "module",
@@ -17,7 +17,7 @@
     "test:npm-package": "node scripts/verify-npm-package.mjs",
     "test:registry-consumer": "node scripts/verify-registry-consumer.mjs",
     "bench": "vitest bench --run",
-    "build": "tsc && npm run build --workspace=@tooinfinity/inertia-datatables-react",
+    "build": "tsc && npm run build --workspace=@tooinfinity/laravel-datatable-react",
     "preregistry:build": "node -e \"require('node:fs').rmSync('public/r', { recursive: true, force: true })\"",
     "registry:build": "shadcn build",
     "registry:validate": "shadcn registry validate"

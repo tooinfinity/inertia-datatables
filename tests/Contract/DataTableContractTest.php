@@ -6,10 +6,10 @@ use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\QueryConfig;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\QueryConfig;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {

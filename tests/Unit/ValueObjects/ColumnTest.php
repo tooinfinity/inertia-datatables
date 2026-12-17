@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\ColumnFilterType;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\ColumnFilterType;
 
 enum TestPostStatus: string
 {

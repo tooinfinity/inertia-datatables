@@ -1,5 +1,5 @@
 {
-  "name": "inertia-datatables-registry-consumer",
+  "name": "laravel-datatable-registry-consumer",
   "private": true,
   "type": "module",
   "scripts": {

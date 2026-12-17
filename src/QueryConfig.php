@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables;
+namespace TooInfinity\LaravelDataTable;
 
 use InvalidArgumentException;
 
@@ -42,9 +42,9 @@ final readonly class QueryConfig
      */
     public static function paginationSettings(): array
     {
-        $defaultPerPage = config('inertia-datatables.default_per_page', 25);
-        $maxPerPage = config('inertia-datatables.max_per_page', 100);
-        $perPageOptions = config('inertia-datatables.per_page_options', [10, 25, 50, 100]);
+        $defaultPerPage = config('laravel-datatable.default_per_page', 25);
+        $maxPerPage = config('laravel-datatable.max_per_page', 100);
+        $perPageOptions = config('laravel-datatable.per_page_options', [10, 25, 50, 100]);
 
         if (! is_int($defaultPerPage)) {
             throw new InvalidArgumentException('Pagination config default_per_page must be an integer.');
@@ -98,7 +98,7 @@ final readonly class QueryConfig
     public static function fromConfig(): self
     {
         /** @var array{page: string, per_page: string, search: string, searches: string, sort: string, filters: string} $queryConfig */
-        $queryConfig = config('inertia-datatables.query', [
+        $queryConfig = config('laravel-datatable.query', [
             'page' => 'page',
             'per_page' => 'per_page',
             'search' => 'search',
@@ -108,7 +108,7 @@ final readonly class QueryConfig
         ]);
 
         /** @var array{max_search_length: int, max_filter_value_length: int, max_filter_values: int, max_sorts: int, max_filters: int, max_searches: int} $validationConfig */
-        $validationConfig = config('inertia-datatables.validation', [
+        $validationConfig = config('laravel-datatable.validation', [
             'max_search_length' => 500,
             'max_filter_value_length' => 500,
             'max_filter_values' => 20,

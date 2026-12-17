@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidSortException;
 
 function tableProperty(DataTable $table, string $property): mixed
 {

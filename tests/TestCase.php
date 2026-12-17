@@ -2,11 +2,11 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Tests;
+namespace TooInfinity\LaravelDataTable\Tests;
 
 use Illuminate\Support\Env;
 use Orchestra\Testbench\TestCase as Orchestra;
-use TooInfinity\InertiaDataTables\InertiaDataTablesServiceProvider;
+use TooInfinity\LaravelDataTable\LaravelDataTableServiceProvider;
 use Workbench\Database\Factories\UserFactory;
 
 abstract class TestCase extends Orchestra
@@ -53,7 +53,7 @@ abstract class TestCase extends Orchestra
                 'driver' => 'mysql',
                 'host' => Env::get('DB_HOST', '127.0.0.1'),
                 'port' => Env::get('DB_PORT', '3306'),
-                'database' => Env::get('DB_DATABASE', 'inertia_datatables'),
+                'database' => Env::get('DB_DATABASE', 'laravel_datatable'),
                 'username' => Env::get('DB_USERNAME', 'root'),
                 'password' => Env::get('DB_PASSWORD', ''),
                 'unix_socket' => Env::get('DB_SOCKET', ''),
@@ -68,7 +68,7 @@ abstract class TestCase extends Orchestra
                 'driver' => 'pgsql',
                 'host' => Env::get('DB_HOST', '127.0.0.1'),
                 'port' => Env::get('DB_PORT', '5432'),
-                'database' => Env::get('DB_DATABASE', 'inertia_datatables'),
+                'database' => Env::get('DB_DATABASE', 'laravel_datatable'),
                 'username' => Env::get('DB_USERNAME', 'postgres'),
                 'password' => Env::get('DB_PASSWORD', ''),
                 'charset' => 'utf8',
@@ -109,7 +109,7 @@ abstract class TestCase extends Orchestra
     protected function getPackageProviders($app): array
     {
         return [
-            InertiaDataTablesServiceProvider::class,
+            LaravelDataTableServiceProvider::class,
         ];
     }
 

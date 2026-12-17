@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Sorting;
+namespace TooInfinity\LaravelDataTable\Sorting;
 
 use ArrayIterator;
 use Countable;

@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
-use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
-use TooInfinity\InertiaDataTables\Searching\Search;
-use TooInfinity\InertiaDataTables\Searching\SearchCollection;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Filtering\FilterCollection;
+use TooInfinity\LaravelDataTable\Processing\QueryProcessor;
+use TooInfinity\LaravelDataTable\Searching\Search;
+use TooInfinity\LaravelDataTable\Searching\SearchCollection;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
 use Workbench\App\Models\User;
 
 /**

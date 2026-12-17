@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
-use TooInfinity\InertiaDataTables\Filtering\Filter;
-use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
+use TooInfinity\LaravelDataTable\Filtering\Filter;
+use TooInfinity\LaravelDataTable\Filtering\FilterCollection;
 
 describe('FilterCollection', function (): void {
     it('creates empty collection with consistent native and serialized representations', function (): void {

@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixtureSource = path.join(repositoryRoot, 'tests/Fixtures/npm-consumer');
-const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), 'inertia-datatables-npm-'));
+const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), 'laravel-datatable-npm-'));
 
 function run(args, cwd) {
   const result = spawnSync(process.execPath, [process.env.npm_execpath, ...args], {
@@ -31,7 +31,7 @@ try {
 
   const pack = spawnSync(
     process.execPath,
-    [process.env.npm_execpath, 'pack', '--workspace=@tooinfinity/inertia-datatables-react', '--pack-destination', packDirectory, '--json'],
+    [process.env.npm_execpath, 'pack', '--workspace=@tooinfinity/laravel-datatable-react', '--pack-destination', packDirectory, '--json'],
     { cwd: repositoryRoot, encoding: 'utf8' }
   );
 
@@ -66,7 +66,7 @@ try {
   const consumerPackage = path.join(consumerDirectory, 'package.json');
   const packageJson = JSON.parse(await readFile(consumerPackage, 'utf8'));
   packageJson.devDependencies ??= {};
-  packageJson.devDependencies['@tooinfinity/inertia-datatables-react'] = `file:${tarballPath}`;
+  packageJson.devDependencies['@tooinfinity/laravel-datatable-react'] = `file:${tarballPath}`;
   await writeFile(consumerPackage, `${JSON.stringify(packageJson, null, 2)}\n`);
 
   run(['install', '--no-audit', '--no-fund'], consumerDirectory);

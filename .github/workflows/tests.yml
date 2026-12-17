@@ -248,9 +248,9 @@ jobs:
         image: ${{ matrix.image }}
         env:
           MYSQL_ALLOW_EMPTY_PASSWORD: 'yes'
-          MYSQL_DATABASE: inertia_datatables
+          MYSQL_DATABASE: laravel_datatable
           POSTGRES_HOST_AUTH_METHOD: trust
-          POSTGRES_DB: inertia_datatables
+          POSTGRES_DB: laravel_datatable
         ports:
           - ${{ matrix.port }}:${{ matrix.port }}
         options: >-
@@ -263,7 +263,7 @@ jobs:
       DB_CONNECTION: ${{ matrix.database }}
       DB_HOST: 127.0.0.1
       DB_PORT: ${{ matrix.port }}
-      DB_DATABASE: inertia_datatables
+      DB_DATABASE: laravel_datatable
       DB_USERNAME: ${{ matrix.username }}
       DB_PASSWORD: ''
 

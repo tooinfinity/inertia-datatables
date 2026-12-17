@@ -1,5 +1,5 @@
 name: Setup PHP
-description: Reusable PHP setup for Inertia Datatables CI workflows
+description: Reusable PHP setup for Laravel DataTable CI workflows
 
 inputs:
   php-version:

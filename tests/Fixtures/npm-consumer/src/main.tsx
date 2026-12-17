@@ -1,6 +1,6 @@
 import './style.css';
 import { createRoot } from 'react-dom/client';
-import { DataTable, type DataTableResponse } from '@tooinfinity/inertia-datatables-react';
+import { DataTable, type DataTableResponse } from '@tooinfinity/laravel-datatable-react';
 
 interface User {
   id: number;

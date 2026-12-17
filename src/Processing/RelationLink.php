@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Processing;
+namespace TooInfinity\LaravelDataTable\Processing;
 
 /**
  * Value object describing how a related model is linked to its parent.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use TooInfinity\InertiaDataTables\Tests\TestCase;
+use TooInfinity\LaravelDataTable\Tests\TestCase;
 
 require_once __DIR__.'/helpers.php';
 

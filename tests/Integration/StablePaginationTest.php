@@ -5,20 +5,20 @@ declare(strict_types=1);
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
-use TooInfinity\InertiaDataTables\Processing\Applicators\SortApplier;
-use TooInfinity\InertiaDataTables\Processing\ColumnRegistry;
-use TooInfinity\InertiaDataTables\Processing\Projection;
-use TooInfinity\InertiaDataTables\Processing\RelationResolver;
-use TooInfinity\InertiaDataTables\Processing\StableOrdering;
-use TooInfinity\InertiaDataTables\Processing\TableColumns;
-use TooInfinity\InertiaDataTables\Searching\SearchCollection;
-use TooInfinity\InertiaDataTables\Sorting\Sort;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
-use TooInfinity\InertiaDataTables\Tests\Fixtures\StablePaginationUser;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Filtering\FilterCollection;
+use TooInfinity\LaravelDataTable\Processing\Applicators\SortApplier;
+use TooInfinity\LaravelDataTable\Processing\ColumnRegistry;
+use TooInfinity\LaravelDataTable\Processing\Projection;
+use TooInfinity\LaravelDataTable\Processing\RelationResolver;
+use TooInfinity\LaravelDataTable\Processing\StableOrdering;
+use TooInfinity\LaravelDataTable\Processing\TableColumns;
+use TooInfinity\LaravelDataTable\Searching\SearchCollection;
+use TooInfinity\LaravelDataTable\Sorting\Sort;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Tests\Fixtures\StablePaginationUser;
 use Workbench\App\Models\User;
 use Workbench\Database\Factories\UserFactory;
 
@@ -292,7 +292,7 @@ describe('Stable pagination', function (): void {
         $serializedKeys = array_keys($result->toArray()['data'][0]->toArray());
         $internalSortKeys = array_filter(
             $serializedKeys,
-            fn (string $key): bool => str_starts_with($key, '__inertia_datatables_sort_'),
+            fn (string $key): bool => str_starts_with($key, '__laravel_datatable_sort_'),
         );
 
         expect($seenKeys)->toBe(['a-alpha@example.test', 'b-bravo@example.test', 'z-charlie@example.test'])
@@ -327,7 +327,7 @@ describe('Stable pagination', function (): void {
         $item = $result->paginator->items()[0];
 
         expect($item->getAttributes())->toHaveKey('label', 'Related label')
-            ->and($item->toArray())->not->toHaveKey('__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16));
+            ->and($item->toArray())->not->toHaveKey('__laravel_datatable_sort_'.substr(hash('sha256', 'account_label'), 0, 16));
     });
 
     it('keeps distinct relation sorting valid for an implicitly selected aliased table', function (): void {
@@ -384,11 +384,11 @@ describe('Stable pagination', function (): void {
 
         expect($attributes)->toHaveKeys(['email', 'name'])
             ->and($attributes)->not->toHaveKey('status')
-            ->and(array_filter(array_keys($attributes), fn (string $key): bool => str_starts_with($key, '__inertia_datatables_sort_')))->toBeEmpty();
+            ->and(array_filter(array_keys($attributes), fn (string $key): bool => str_starts_with($key, '__laravel_datatable_sort_')))->toBeEmpty();
     });
 
     it('avoids collisions with qualified selected output names', function (): void {
-        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+        $baseAlias = '__laravel_datatable_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
         Schema::table('users', function ($table) use ($baseAlias): void {
             $table->string($baseAlias)->default('selected value');
         });
@@ -424,7 +424,7 @@ describe('Stable pagination', function (): void {
     });
 
     it('avoids collisions with selected wildcard output names', function (): void {
-        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+        $baseAlias = '__laravel_datatable_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
         Schema::table('users', function ($table) use ($baseAlias): void {
             $table->string($baseAlias)->default('wildcard value');
         });
@@ -506,7 +506,7 @@ describe('Stable pagination', function (): void {
         }
 
         $queries = captureOrderedQueries();
-        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+        $baseAlias = '__laravel_datatable_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
 
         $result = DataTable::query(
             StablePaginationUser::query()
@@ -568,7 +568,7 @@ describe('Stable pagination', function (): void {
     });
 
     it('does not retry an alias when an unqualified wildcard includes an unresolved joined table', function (): void {
-        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+        $baseAlias = '__laravel_datatable_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
         $query = StablePaginationUser::query()
             ->join(DB::raw('(select 1) as unresolved'), DB::raw('1'), '=', DB::raw('1'))
             ->selectRaw('1 as '.$baseAlias)
@@ -587,7 +587,7 @@ describe('Stable pagination', function (): void {
     });
 
     it('resolves qualified wildcards from aliased tables when checking relation-sort aliases', function (): void {
-        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+        $baseAlias = '__laravel_datatable_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
         $query = StablePaginationUser::query()
             ->from('users as u')
             ->select('u.*')
@@ -617,7 +617,7 @@ describe('Stable pagination', function (): void {
             ]);
         }
 
-        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
+        $baseAlias = '__laravel_datatable_sort_'.substr(hash('sha256', 'account_label'), 0, 16);
         $sortAlias = $baseAlias.'_1';
         $queries = captureOrderedQueries();
 

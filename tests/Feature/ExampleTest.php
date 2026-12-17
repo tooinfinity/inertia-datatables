@@ -4,20 +4,21 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\DataTableResult;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidFilterException;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
-use TooInfinity\InertiaDataTables\Filtering\Filter;
-use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
-use TooInfinity\InertiaDataTables\Processing\TableColumns;
-use TooInfinity\InertiaDataTables\Searching\Search;
-use TooInfinity\InertiaDataTables\Searching\SearchCollection;
-use TooInfinity\InertiaDataTables\Sorting\Sort;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\DataTableResult;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidColumnException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidFilterException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidSortException;
+use TooInfinity\LaravelDataTable\Filtering\Filter;
+use TooInfinity\LaravelDataTable\Filtering\FilterCollection;
+use TooInfinity\LaravelDataTable\Processing\TableColumns;
+use TooInfinity\LaravelDataTable\QueryConfig;
+use TooInfinity\LaravelDataTable\Searching\Search;
+use TooInfinity\LaravelDataTable\Searching\SearchCollection;
+use TooInfinity\LaravelDataTable\Sorting\Sort;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {
@@ -36,9 +37,17 @@ afterEach(function (): void {
     Schema::dropIfExists('users');
 });
 
-it('merges the package config', function (): void {
-    expect(config('inertia-datatables.default_per_page'))->toBe(25);
-    expect(config('inertia-datatables.max_per_page'))->toBe(100);
+it('merges and uses only the renamed package config', function (): void {
+    config(['inertia-datatables.max_per_page' => 1]);
+
+    expect(config('laravel-datatable.default_per_page'))->toBe(25)
+        ->and(config('laravel-datatable.max_per_page'))->toBe(100)
+        ->and(QueryConfig::paginationSettings()['max_per_page'])->toBe(100);
+});
+
+it('exposes package classes only under the renamed namespace', function (): void {
+    expect(class_exists(DataTable::class))->toBeTrue()
+        ->and(class_exists('TooInfinity\\InertiaDataTables\\DataTable'))->toBeFalse();
 });
 
 it('registers the services used by DataTable', function (): void {

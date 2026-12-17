@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Processing\Applicators;
+namespace TooInfinity\LaravelDataTable\Processing\Applicators;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
-use TooInfinity\InertiaDataTables\Processing\ColumnRegistry;
-use TooInfinity\InertiaDataTables\Processing\Projection;
-use TooInfinity\InertiaDataTables\Processing\QueryBuilderState;
-use TooInfinity\InertiaDataTables\Processing\RelationResolver;
-use TooInfinity\InertiaDataTables\Processing\StableOrdering;
-use TooInfinity\InertiaDataTables\Processing\TableColumns;
-use TooInfinity\InertiaDataTables\Sorting\Sort;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidSortException;
+use TooInfinity\LaravelDataTable\Processing\ColumnRegistry;
+use TooInfinity\LaravelDataTable\Processing\Projection;
+use TooInfinity\LaravelDataTable\Processing\QueryBuilderState;
+use TooInfinity\LaravelDataTable\Processing\RelationResolver;
+use TooInfinity\LaravelDataTable\Processing\StableOrdering;
+use TooInfinity\LaravelDataTable\Processing\TableColumns;
+use TooInfinity\LaravelDataTable\Sorting\Sort;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
 
 /**
  * Applies sorting constraints and tiebreakers to database queries.
@@ -227,7 +227,7 @@ final readonly class SortApplier
             $query->select('*');
         }
 
-        $baseAlias = '__inertia_datatables_sort_'.substr(hash('sha256', $column->name), 0, 16);
+        $baseAlias = '__laravel_datatable_sort_'.substr(hash('sha256', $column->name), 0, 16);
         $alias = $baseAlias;
         $suffix = 0;
         $tableColumns = new TableColumns;

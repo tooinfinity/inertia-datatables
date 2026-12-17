@@ -8,7 +8,7 @@ import { fileURLToPath } from 'node:url';
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixtureSource = path.join(repositoryRoot, 'tests/Fixtures/registry-consumer');
 const registryPath = path.join(repositoryRoot, 'public/r/data-table.json');
-const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), 'inertia-datatables-registry-'));
+const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), 'laravel-datatable-registry-'));
 const consumerDirectory = path.join(temporaryDirectory, 'consumer');
 
 function runNpm(args, cwd) {

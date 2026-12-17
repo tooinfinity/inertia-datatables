@@ -5,7 +5,7 @@ declare(strict_types=1);
 use Illuminate\Contracts\Database\Query\Expression as ExpressionContract;
 use Illuminate\Database\Grammar;
 use Illuminate\Support\Facades\DB;
-use TooInfinity\InertiaDataTables\Processing\Projection;
+use TooInfinity\LaravelDataTable\Processing\Projection;
 
 describe('Projection', function (): void {
     $projection = new Projection;

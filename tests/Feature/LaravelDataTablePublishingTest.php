@@ -3,10 +3,10 @@
 declare(strict_types=1);
 
 use Illuminate\Support\ServiceProvider;
-use TooInfinity\InertiaDataTables\InertiaDataTablesServiceProvider;
+use TooInfinity\LaravelDataTable\LaravelDataTableServiceProvider;
 
 it('publishes the package config for each supported tag', function (string $tag): void {
-    $configDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'inertia-datatables-'.bin2hex(random_bytes(8));
+    $configDirectory = sys_get_temp_dir().DIRECTORY_SEPARATOR.'laravel-datatable-'.bin2hex(random_bytes(8));
     mkdir($configDirectory);
     $this->app->useConfigPath($configDirectory);
     $originalPublishes = ServiceProvider::$publishes;
@@ -15,15 +15,15 @@ it('publishes the package config for each supported tag', function (string $tag)
     try {
         ServiceProvider::$publishes = [];
         ServiceProvider::$publishGroups = [];
-        (new InertiaDataTablesServiceProvider($this->app))->boot();
+        (new LaravelDataTableServiceProvider($this->app))->boot();
 
         $this->artisan('vendor:publish', [
-            '--provider' => InertiaDataTablesServiceProvider::class,
+            '--provider' => LaravelDataTableServiceProvider::class,
             '--tag' => $tag,
             '--force' => true,
         ])->assertSuccessful();
 
-        $publishedConfig = $configDirectory.DIRECTORY_SEPARATOR.'inertia-datatables.php';
+        $publishedConfig = $configDirectory.DIRECTORY_SEPARATOR.'laravel-datatable.php';
 
         expect(is_file($publishedConfig))->toBeTrue();
 
@@ -51,6 +51,6 @@ it('publishes the package config for each supported tag', function (string $tag)
         rmdir($configDirectory);
     }
 })->with([
-    'package tag' => 'inertia-datatables',
-    'config tag' => 'inertia-datatables-config',
+    'package tag' => 'laravel-datatable',
+    'config tag' => 'laravel-datatable-config',
 ]);

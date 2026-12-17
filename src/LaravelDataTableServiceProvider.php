@@ -2,18 +2,18 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables;
+namespace TooInfinity\LaravelDataTable;
 
 use Illuminate\Support\ServiceProvider;
 use Override;
-use TooInfinity\InertiaDataTables\Processing\TableColumns;
+use TooInfinity\LaravelDataTable\Processing\TableColumns;
 
-final class InertiaDataTablesServiceProvider extends ServiceProvider
+final class LaravelDataTableServiceProvider extends ServiceProvider
 {
     #[Override]
     public function register(): void
     {
-        $this->mergeConfigFrom(__DIR__.'/../config/inertia-datatables.php', 'inertia-datatables');
+        $this->mergeConfigFrom(__DIR__.'/../config/laravel-datatable.php', 'laravel-datatable');
 
         $this->app->singleton(TableColumns::class);
 
@@ -27,7 +27,7 @@ final class InertiaDataTablesServiceProvider extends ServiceProvider
         }
 
         $this->publishes([
-            __DIR__.'/../config/inertia-datatables.php' => config_path('inertia-datatables.php'),
-        ], ['inertia-datatables', 'inertia-datatables-config']);
+            __DIR__.'/../config/laravel-datatable.php' => config_path('laravel-datatable.php'),
+        ], ['laravel-datatable', 'laravel-datatable-config']);
     }
 }

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
+use TooInfinity\LaravelDataTable\Column;
 
 beforeEach(function (): void {
     Schema::create('users', function ($table): void {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Processing;
+namespace TooInfinity\LaravelDataTable\Processing;
 
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
@@ -12,8 +12,8 @@ use Illuminate\Database\Eloquent\Relations\MorphTo;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use ReflectionMethod;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidColumnException;
 
 /**
  * Resolves Eloquent relationships, their metadata, and linkages for columns.

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Exceptions;
+namespace TooInfinity\LaravelDataTable\Exceptions;
 
 /**
  * Thrown when a DataTable declares more than one column with the same identifier.

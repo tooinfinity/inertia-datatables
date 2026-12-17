@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Processing;
+namespace TooInfinity\LaravelDataTable\Processing;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use TooInfinity\InertiaDataTables\Column;
+use TooInfinity\LaravelDataTable\Column;
 
 /**
  * Computes custom and relationship-based column values for paginated rows.

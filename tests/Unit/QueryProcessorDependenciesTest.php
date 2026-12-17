@@ -6,20 +6,20 @@ use Illuminate\Container\Container;
 use Illuminate\Database\Events\QueryExecuted;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
-use TooInfinity\InertiaDataTables\Processing\Applicators\SortApplier;
-use TooInfinity\InertiaDataTables\Processing\ColumnRegistry;
-use TooInfinity\InertiaDataTables\Processing\Projection;
-use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
-use TooInfinity\InertiaDataTables\Processing\RelationResolver;
-use TooInfinity\InertiaDataTables\Processing\StableOrdering;
-use TooInfinity\InertiaDataTables\Processing\TableColumns;
-use TooInfinity\InertiaDataTables\Searching\SearchCollection;
-use TooInfinity\InertiaDataTables\Sorting\Sort;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Filtering\FilterCollection;
+use TooInfinity\LaravelDataTable\Processing\Applicators\SortApplier;
+use TooInfinity\LaravelDataTable\Processing\ColumnRegistry;
+use TooInfinity\LaravelDataTable\Processing\Projection;
+use TooInfinity\LaravelDataTable\Processing\QueryProcessor;
+use TooInfinity\LaravelDataTable\Processing\RelationResolver;
+use TooInfinity\LaravelDataTable\Processing\StableOrdering;
+use TooInfinity\LaravelDataTable\Processing\TableColumns;
+use TooInfinity\LaravelDataTable\Searching\SearchCollection;
+use TooInfinity\LaravelDataTable\Sorting\Sort;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
 
 beforeEach(function (): void {
     Schema::create('users', function ($table): void {

@@ -1,16 +1,16 @@
-# Inertia Datatables
+# Laravel DataTable
 
-[![Tests](https://github.com/tooinfinity/inertia-datatables/actions/workflows/tests.yml/badge.svg)](https://github.com/tooinfinity/inertia-datatables/actions/workflows/tests.yml)
-[![Latest Version on Packagist](https://img.shields.io/packagist/v/tooinfinity/inertia-datatables.svg?style=flat-square)](https://packagist.org/packages/tooinfinity/inertia-datatables)
-[![Total Downloads](https://img.shields.io/packagist/dt/tooinfinity/inertia-datatables.svg?style=flat-square)](https://packagist.org/packages/tooinfinity/inertia-datatables)
-[![License](https://img.shields.io/packagist/l/tooinfinity/inertia-datatables.svg?style=flat-square)](LICENSE.md)
-[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/tooinfinity/inertia-datatables?utm_source=badge)
+[![Tests](https://github.com/tooinfinity/laravel-datatable/actions/workflows/tests.yml/badge.svg)](https://github.com/tooinfinity/laravel-datatable/actions/workflows/tests.yml)
+[![Latest Version on Packagist](https://img.shields.io/packagist/v/tooinfinity/laravel-datatable.svg?style=flat-square)](https://packagist.org/packages/tooinfinity/laravel-datatable)
+[![Total Downloads](https://img.shields.io/packagist/dt/tooinfinity/laravel-datatable.svg?style=flat-square)](https://packagist.org/packages/tooinfinity/laravel-datatable)
+[![License](https://img.shields.io/packagist/l/tooinfinity/laravel-datatable.svg?style=flat-square)](LICENSE.md)
+[![CodSpeed](https://img.shields.io/endpoint?url=https://codspeed.io/badge.json)](https://app.codspeed.io/tooinfinity/laravel-datatable?utm_source=badge)
 
 Server-side DataTables for Laravel + Inertia 3 with React 19, TanStack Table v9, and shadcn/ui.
 
 ## Frontend architecture
 
-The root npm package is a private workspace coordinator. `packages/core` remains private; `packages/react` is published as `@tooinfinity/inertia-datatables-react`.
+The root npm package is a private workspace coordinator. `packages/core` remains private; `packages/react` is published as `@tooinfinity/laravel-datatable-react`.
 
 The frontend workspace is split by ownership:
 
@@ -19,20 +19,26 @@ The frontend workspace is split by ownership:
 - React source imports the shared contract through the root TypeScript alias `@/components/data-table/contracts`, which resolves to `packages/core/src/contracts.ts`. This keeps the registry output self-contained: shadcn installs that contract file with the component and does not require a private npm package. Consequently, React's separation from core is currently enforced by source ownership and the TypeScript alias, not by an npm workspace dependency; the core package entry point exists but React does not consume it through the workspace dependency graph.
 - The root `registry.json` remains the shadcn registry source of truth and reads the React package sources directly. `public/r/` is generated distribution output, not another implementation.
 
-The React npm build includes the framework-neutral contract declarations and bundles the local compatibility shims from the same source tree. Its public API is the package root (`@tooinfinity/inertia-datatables-react`); React, React DOM, Inertia React, and TanStack Table are consumer-provided peer dependencies. The registry path remains independent: shadcn installs copied source files and registry dependencies, which consumers own and can customize. The Laravel backend under `src/` remains separate from the frontend workspaces.
+The React npm build includes the framework-neutral contract declarations and bundles the local compatibility shims from the same source tree. Its public API is the package root (`@tooinfinity/laravel-datatable-react`); React, React DOM, Inertia React, and TanStack Table are consumer-provided peer dependencies. The registry path remains independent: shadcn installs copied source files and registry dependencies, which consumers own and can customize. The Laravel backend under `src/` remains separate from the frontend workspaces.
 
 ## Installation
+
+### Upgrading from `tooinfinity/inertia-datatables`
+
+This is a breaking package-identity change. Remove the old Composer package, install `tooinfinity/laravel-datatable`, change PHP imports to `TooInfinity\LaravelDataTable`, and rename `config/inertia-datatables.php` to `config/laravel-datatable.php`. The old namespace and config key are not supported as aliases or fallbacks. Do not install both Composer package names together.
+
+If you use the React npm package, replace `@tooinfinity/inertia-datatables-react` with `@tooinfinity/laravel-datatable-react` and update Tailwind's `@source` path. If you use the short shadcn command, rename the registry namespace in `components.json` from `@inertia-datatables` to `@laravel-datatable`; copied component source does not need to be reinstalled.
 
 ### Backend (Laravel)
 
 ```bash
-composer require tooinfinity/inertia-datatables
+composer require tooinfinity/laravel-datatable
 ```
 
 Publish the configuration file:
 
 ```bash
-php artisan vendor:publish --tag="inertia-datatables-config"
+php artisan vendor:publish --tag="laravel-datatable-config"
 ```
 
 ### Frontend (React + Inertia)
@@ -44,14 +50,14 @@ The frontend adapter supports two independent installation models. Choose npm fo
 Install the maintained package with its application-level peer dependencies:
 
 ```bash
-npm install @tooinfinity/inertia-datatables-react react react-dom @inertiajs/react @tanstack/react-table @radix-ui/react-dropdown-menu
+npm install @tooinfinity/laravel-datatable-react react react-dom @inertiajs/react @tanstack/react-table @radix-ui/react-dropdown-menu
 npm install --save-dev @types/react
 ```
 
 Import the component and public types from the package root:
 
 ```tsx
-import { DataTable, type DataTableResponse } from '@tooinfinity/inertia-datatables-react';
+import { DataTable, type DataTableResponse } from '@tooinfinity/laravel-datatable-react';
 ```
 
 Supported peer versions are React/React DOM 19, Inertia React 3, TanStack Table 9, and Radix Dropdown Menu `^2.3.0`. The package ships ESM JavaScript and TypeScript declarations; it currently exposes only the package-root entry point. Its compatibility shims and shared core contract are included in the build, so npm consumers do not need a shadcn setup or a private workspace package. Components are package-managed and receive updates through npm releases.
@@ -60,7 +66,7 @@ The components use Tailwind utility classes. With Tailwind CSS v4, register the 
 
 ```css
 @import "tailwindcss";
-@source "../node_modules/@tooinfinity/inertia-datatables-react";
+@source "../node_modules/@tooinfinity/laravel-datatable-react";
 
 @theme {
   --color-background: #ffffff;
@@ -83,7 +89,7 @@ The registry copies editable component source files into your application (for L
 ```json
 {
   "registries": {
-    "@inertia-datatables": "https://raw.githubusercontent.com/tooinfinity/inertia-datatables/main/public/r/{name}.json"
+    "@laravel-datatable": "https://raw.githubusercontent.com/tooinfinity/laravel-datatable/main/public/r/{name}.json"
   }
 }
 ```
@@ -91,19 +97,19 @@ The registry copies editable component source files into your application (for L
 Then install the item:
 
 ```bash
-npx shadcn@latest add @inertia-datatables/data-table
+npx shadcn@latest add @laravel-datatable/data-table
 ```
 
 The configured URL follows the repository's default branch. For a reproducible version-pinned install, use the release tag's registry JSON URL directly instead (replace `v0.2.1` with the desired tag):
 
 ```bash
-npx shadcn@latest add https://raw.githubusercontent.com/tooinfinity/inertia-datatables/v0.2.1/public/r/data-table.json
+npx shadcn@latest add https://raw.githubusercontent.com/tooinfinity/laravel-datatable/v0.2.1/public/r/data-table.json
 ```
 
 For local development, the generated artifact can also be installed from a checkout:
 
 ```bash
-npx shadcn@latest add ./path/to/inertia-datatables/public/r/data-table.json
+npx shadcn@latest add ./path/to/laravel-datatable/public/r/data-table.json
 ```
 
 Registry installation requires a React + Inertia application and an initialized shadcn project with a valid `components.json`. It copies source into your project; you own and may customize those files independently. The CLI installs the registry's TanStack Table and Inertia dependencies and its declared shadcn primitives.
@@ -138,7 +144,7 @@ Registry npm dependencies (automatically installed for the registry method):
 
 ## Configuration
 
-The package uses `config/inertia-datatables.php`:
+The package uses `config/laravel-datatable.php`:
 
 ```php
 return [
@@ -190,19 +196,15 @@ Invalid client-supplied sort, filter, and search parameters are handled automati
 
 Developer misconfiguration remains an exception. For example, an invalid `defaultSort()` column or direction still throws `InvalidSortException` and is handled by Laravel's normal exception reporting.
 
-To opt out of the package's request handling, set `handle_exceptions` to `false` in `config/inertia-datatables.php`. Laravel will then use its default exception rendering and reporting behavior.
+To opt out of the package's request handling, set `handle_exceptions` to `false` in `config/laravel-datatable.php`. Laravel will then use its default exception rendering and reporting behavior.
 
 ## Backend Usage
-
-### Migrating from the service or Facade
-
-The `InertiaDataTables` service class, `Facades\InertiaDataTables` facade, and Composer's `InertiaDataTables` alias have been removed. Remove their imports and references, and replace calls to `InertiaDataTables::query($query)` with `DataTable::query($query)`. The facade alias is no longer registered by Composer.
 
 ### With Eloquent Builder
 
 ```php
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
 
 public function index()
 {
@@ -242,7 +244,7 @@ public function index()
 Use `process()` when another integration needs the shared query semantics and safely projected records without the existing frontend payload. It requires an explicit `DataTableRequest` and does not resolve the current HTTP request:
 
 ```php
-use TooInfinity\InertiaDataTables\DataTableRequest;
+use TooInfinity\LaravelDataTable\DataTableRequest;
 
 $processed = DataTable::query(User::query())
     ->columns($columns)
@@ -258,8 +260,8 @@ $pagination = $processed->pagination();
 
 ```php
 use Illuminate\Support\Facades\DB;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
 
 public function index()
 {
@@ -468,7 +470,7 @@ Column identifiers must be unique within a DataTable. The column name is used as
 the response key and to index the column in the table's registry, so declaring
 the same identifier more than once would silently overwrite the earlier
 declaration. Duplicate identifiers are therefore rejected during configuration
-with `TooInfinity\InertiaDataTables\Exceptions\DuplicateColumnException`, which
+with `TooInfinity\LaravelDataTable\Exceptions\DuplicateColumnException`, which
 identifies the conflicting identifier. Duplicates are never silently renamed,
 merged, or replaced.
 
@@ -561,7 +563,7 @@ after changing a schema at runtime:
 
 ```php
 use Illuminate\Support\Facades\DB;
-use TooInfinity\InertiaDataTables\Processing\TableColumns;
+use TooInfinity\LaravelDataTable\Processing\TableColumns;
 
 // Clear metadata for the default connection.
 app(TableColumns::class)->clear(DB::connection());
@@ -594,7 +596,7 @@ Use the `ColumnFilterType` enum for type-safe configuration; string values remai
 supported for backward compatibility:
 
 ```php
-use TooInfinity\InertiaDataTables\ColumnFilterType;
+use TooInfinity\LaravelDataTable\ColumnFilterType;
 
 Column::make('status')->filterType(ColumnFilterType::MultiSelect);
 ```
@@ -746,7 +748,7 @@ configuration it may look like
 `?users[page]=2&users[search]=alice&orders[page]=3`; column searches and filters
 are nested too, for example `users[searches][email]=example.com` and
 `users[filters][status][]=active`. When `query.page` or another query name is
-customized in `config/inertia-datatables.php`, that configured name is nested
+customized in `config/laravel-datatable.php`, that configured name is nested
 under the namespace (for example `users[p]=2`); names are not hardcoded.
 
 Keys must be unique for independently stateful tables on the same page. A
@@ -1393,7 +1395,7 @@ The test suite runs against SQLite by default. Point it at another driver with t
 DB_CONNECTION=mysql \
 DB_HOST=127.0.0.1 \
 DB_PORT=3306 \
-DB_DATABASE=inertia_datatables \
+DB_DATABASE=laravel_datatable \
 DB_USERNAME=root \
 DB_PASSWORD=secret \
 composer test:unit
@@ -1416,7 +1418,7 @@ Source-level dependency compatibility alone is not described as end-to-end integ
 
 ### Benchmarks
 
-Performance is tracked with [CodSpeed](https://app.codspeed.io/tooinfinity/inertia-datatables) on every pull request and on `main` ([workflow](.github/workflows/codspeed.yml)).
+Performance is tracked with [CodSpeed](https://app.codspeed.io/tooinfinity/laravel-datatable) on every pull request and on `main` ([workflow](.github/workflows/codspeed.yml)).
 
 - Frontend: `benchmarks/frontend/*.bench.tsx` render the `DataTable` component and format cell values with Vitest. Run them with `npm run bench`.
 - Backend: `benchmarks/php/datatable.php` boots Testbench on an in-memory SQLite database and handles DataTable requests (default request, search + sort + filters, relation column). The scenarios are listed in `codspeed.yaml`. Run them with `composer bench`, which needs the [CodSpeed CLI](https://codspeed.io/docs/cli).
@@ -1462,8 +1464,8 @@ Please review [our security policy](.github/SECURITY.md) on how to report securi
 ## Credits
 
 - [TouwfiQ Meghlaoui](https://github.com/tooinfinity)
-- [All Contributors](https://github.com/tooinfinity/inertia-datatables/graphs/contributors)
+- [All Contributors](https://github.com/tooinfinity/laravel-datatable/graphs/contributors)
 
 ## License
 
-Inertia Datatables is open-sourced software licensed under the [MIT license](LICENSE.md).
+Laravel DataTable is open-sourced software licensed under the [MIT license](LICENSE.md).

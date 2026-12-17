@@ -4,12 +4,12 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
-use TooInfinity\InertiaDataTables\Searching\SearchCollection;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Filtering\FilterCollection;
+use TooInfinity\LaravelDataTable\Searching\SearchCollection;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
 use Workbench\App\Models\User;
 
 /**
@@ -93,7 +93,7 @@ describe('Dialect: case-insensitive search', function (): void {
             25,
             '',
             new SortCollection,
-            new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('name', 'john')]),
+            new SearchCollection([new TooInfinity\LaravelDataTable\Searching\Search('name', 'john')]),
             new FilterCollection,
         );
 
@@ -215,7 +215,7 @@ describe('Dialect: searching non-text columns', function (): void {
             25,
             '',
             new SortCollection,
-            new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('id', '1')]),
+            new SearchCollection([new TooInfinity\LaravelDataTable\Searching\Search('id', '1')]),
             new FilterCollection,
         );
 
@@ -244,7 +244,7 @@ describe('Dialect: searching non-text columns', function (): void {
             25,
             '',
             new SortCollection,
-            new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('created_at', '2024')]),
+            new SearchCollection([new TooInfinity\LaravelDataTable\Searching\Search('created_at', '2024')]),
             new FilterCollection,
         );
 
@@ -279,7 +279,7 @@ describe('Dialect: wildcard filtering on non-text columns', function (): void {
             '',
             new SortCollection,
             new SearchCollection,
-            new FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('id', '*1*')]),
+            new FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('id', '*1*')]),
         );
 
         $result = DataTable::query(User::query())
@@ -308,7 +308,7 @@ describe('Dialect: wildcard filtering on non-text columns', function (): void {
             '',
             new SortCollection,
             new SearchCollection,
-            new FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('created_at', '*2024*')]),
+            new FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('created_at', '*2024*')]),
         );
 
         $result = DataTable::query(User::query())
@@ -340,7 +340,7 @@ describe('Dialect: boolean filters', function (): void {
 
         $result = DataTable::query(User::query())
             ->columns([Column::make('name'), Column::make('is_admin')->filterable()->filterType('boolean')])
-            ->handle(requestFor(filters: [new TooInfinity\InertiaDataTables\Filtering\Filter('is_admin', 'true')]));
+            ->handle(requestFor(filters: [new TooInfinity\LaravelDataTable\Filtering\Filter('is_admin', 'true')]));
 
         expect($result->paginator->total())->toBe(1)
             ->and($result->paginator->first()->name)->toBe('Admin');
@@ -352,7 +352,7 @@ describe('Dialect: boolean filters', function (): void {
 
         $result = DataTable::query(User::query())
             ->columns([Column::make('name'), Column::make('is_admin')->filterable()->filterType('boolean')])
-            ->handle(requestFor(filters: [new TooInfinity\InertiaDataTables\Filtering\Filter('is_admin', 'false')]));
+            ->handle(requestFor(filters: [new TooInfinity\LaravelDataTable\Filtering\Filter('is_admin', 'false')]));
 
         expect($result->paginator->total())->toBe(1)
             ->and($result->paginator->first()->name)->toBe('User');
@@ -370,7 +370,7 @@ describe('Dialect: literal string values on string columns', function (): void {
 
         $result = DataTable::query(User::query())
             ->columns([Column::make('name'), Column::make('status')->filterable()])
-            ->handle(requestFor(filters: [new TooInfinity\InertiaDataTables\Filtering\Filter('status', '0')]));
+            ->handle(requestFor(filters: [new TooInfinity\LaravelDataTable\Filtering\Filter('status', '0')]));
 
         expect($result->paginator->total())->toBe(1)
             ->and($result->paginator->first()->status)->toBe('0');
@@ -383,7 +383,7 @@ describe('Dialect: literal string values on string columns', function (): void {
 
         $result = DataTable::query(User::query())
             ->columns([Column::make('name'), Column::make('status')->filterable()])
-            ->handle(requestFor(filters: [new TooInfinity\InertiaDataTables\Filtering\Filter('status', '1')]));
+            ->handle(requestFor(filters: [new TooInfinity\LaravelDataTable\Filtering\Filter('status', '1')]));
 
         expect($result->paginator->total())->toBe(1)
             ->and($result->paginator->first()->status)->toBe('1');
@@ -396,7 +396,7 @@ describe('Dialect: literal string values on string columns', function (): void {
 
         $result = DataTable::query(User::query())
             ->columns([Column::make('name'), Column::make('status')->filterable()])
-            ->handle(requestFor(filters: [new TooInfinity\InertiaDataTables\Filtering\Filter('status', 'true')]));
+            ->handle(requestFor(filters: [new TooInfinity\LaravelDataTable\Filtering\Filter('status', 'true')]));
 
         expect($result->paginator->total())->toBe(1)
             ->and($result->paginator->first()->status)->toBe('true');
@@ -409,7 +409,7 @@ describe('Dialect: literal string values on string columns', function (): void {
 
         $result = DataTable::query(User::query())
             ->columns([Column::make('name'), Column::make('status')->filterable()])
-            ->handle(requestFor(filters: [new TooInfinity\InertiaDataTables\Filtering\Filter('status', 'false')]));
+            ->handle(requestFor(filters: [new TooInfinity\LaravelDataTable\Filtering\Filter('status', 'false')]));
 
         expect($result->paginator->total())->toBe(1)
             ->and($result->paginator->first()->status)->toBe('false');
