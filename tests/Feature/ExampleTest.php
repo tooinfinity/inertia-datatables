@@ -38,7 +38,7 @@ afterEach(function (): void {
 });
 
 it('merges and uses only the renamed package config', function (): void {
-    config(['inertia-datatables.max_per_page' => 1]);
+    config(['laravel-datatable.max_per_page' => 1]);
 
     expect(config('laravel-datatable.default_per_page'))->toBe(25)
         ->and(config('laravel-datatable.max_per_page'))->toBe(100)
