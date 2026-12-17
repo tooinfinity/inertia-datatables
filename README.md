@@ -10,7 +10,7 @@ Server-side DataTables for Laravel + Inertia 3 with React 19, TanStack Table v9,
 
 ## Frontend architecture
 
-The root npm package is a private workspace coordinator. `packages/core` remains private; `packages/react` is published as `@tooinfinity/laravel-datatable-react`.
+The root npm package is a private workspace coordinator. `packages/core` remains private; `packages/react` is configured for publication as `@tooinfinity/laravel-datatable-react`.
 
 The frontend workspace is split by ownership:
 
@@ -22,6 +22,8 @@ The frontend workspace is split by ownership:
 The React npm build includes the framework-neutral contract declarations and bundles the local compatibility shims from the same source tree. Its public API is the package root (`@tooinfinity/laravel-datatable-react`); React, React DOM, Inertia React, and TanStack Table are consumer-provided peer dependencies. The registry path remains independent: shadcn installs copied source files and registry dependencies, which consumers own and can customize. The Laravel backend under `src/` remains separate from the frontend workspaces.
 
 ## Installation
+
+The install commands use the renamed identities `tooinfinity/laravel-datatable` and `@tooinfinity/laravel-datatable-react`; they require the corresponding packages to be registered on Packagist and published to npm. The legacy Composer package remains indexed as `tooinfinity/inertia-datatables`; see the migration notes below.
 
 ### Upgrading from `tooinfinity/inertia-datatables`
 
@@ -1451,7 +1453,7 @@ To measure the frontend benchmarks with CodSpeed locally, run `codspeed run -m s
 
 ### Frontend version compatibility
 
-The React npm package version is maintained manually and published manually; it is not synchronized automatically with Composer versions or Git tags. Compatibility is tracked by the shared response contract, not by matching version numbers:
+The React npm package version and publication are managed manually; they are not synchronized automatically with Composer versions or Git tags. Compatibility is tracked by the shared response contract, not by matching version numbers:
 
 | React adapter release | Laravel package version | Compatibility |
 | --- | --- | --- |

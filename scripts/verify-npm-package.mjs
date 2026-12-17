@@ -44,6 +44,7 @@ try {
   const packOutput = packJsonStart === -1 ? pack.stdout : pack.stdout.slice(packJsonStart + 1);
   const [archive] = JSON.parse(packOutput);
   assert.ok(archive, 'npm pack should return package metadata');
+  assert.equal(archive.name, '@tooinfinity/laravel-datatable-react');
   assert.ok(archive.files.some(({ path: filePath }) => filePath === 'dist/index.js'));
   assert.ok(archive.files.some(({ path: filePath }) => filePath.endsWith('/index.d.ts')));
   assert.ok(archive.files.some(({ path: filePath }) => filePath === 'LICENSE.md'));
