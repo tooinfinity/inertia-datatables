@@ -1,16 +1,16 @@
 {
-  "name": "@tooinfinity/inertia-datatables-react",
+  "name": "@tooinfinity/laravel-datatable-react",
   "version": "0.1.0",
   "description": "React DataTable adapter for Laravel Inertia applications",
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/tooinfinity/inertia-datatables.git",
+    "url": "https://github.com/tooinfinity/laravel-datatable.git",
     "directory": "packages/react"
   },
-  "homepage": "https://github.com/tooinfinity/inertia-datatables#readme",
+  "homepage": "https://github.com/tooinfinity/laravel-datatable#readme",
   "bugs": {
-    "url": "https://github.com/tooinfinity/inertia-datatables/issues"
+    "url": "https://github.com/tooinfinity/laravel-datatable/issues"
   },
   "type": "module",
   "main": "./dist/index.js",

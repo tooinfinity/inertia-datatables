@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Filtering;
+namespace TooInfinity\LaravelDataTable\Filtering;
 
 use ArrayIterator;
 use Countable;
 use Illuminate\Http\Request;
 use IteratorAggregate;
 use JsonSerializable;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidFilterException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidFilterException;
 
 /**
  * @implements IteratorAggregate<int, Filter>

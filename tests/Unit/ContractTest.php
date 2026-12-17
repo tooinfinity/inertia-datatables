@@ -4,8 +4,8 @@ declare(strict_types=1);
 
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\QueryConfig;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\QueryConfig;
 
 beforeEach(function (): void {
     Schema::create('users', function ($table): void {
@@ -78,7 +78,7 @@ it('enforces max_per_page limit', function (): void {
 });
 
 it('rejects invalid pagination configuration values', function (string $key, mixed $value): void {
-    config()->set("inertia-datatables.{$key}", $value);
+    config()->set("laravel-datatable.{$key}", $value);
 
     expect(fn (): DataTableRequest => DataTableRequest::fromRequest(Request::create('/test')))
         ->toThrow(InvalidArgumentException::class);
@@ -97,17 +97,17 @@ it('rejects invalid pagination configuration values', function (string $key, mix
 ]);
 
 it('rejects a default page size greater than the configured maximum', function (): void {
-    config()->set('inertia-datatables.default_per_page', 51);
-    config()->set('inertia-datatables.max_per_page', 50);
+    config()->set('laravel-datatable.default_per_page', 51);
+    config()->set('laravel-datatable.max_per_page', 50);
 
     expect(fn (): DataTableRequest => DataTableRequest::fromRequest(Request::create('/test')))
         ->toThrow(InvalidArgumentException::class, 'default_per_page must not exceed max_per_page');
 });
 
 it('accepts a page size of one as the minimum pagination boundary', function (): void {
-    config()->set('inertia-datatables.default_per_page', 1);
-    config()->set('inertia-datatables.max_per_page', 1);
-    config()->set('inertia-datatables.per_page_options', [1]);
+    config()->set('laravel-datatable.default_per_page', 1);
+    config()->set('laravel-datatable.max_per_page', 1);
+    config()->set('laravel-datatable.per_page_options', [1]);
 
     $dataTableRequest = DataTableRequest::fromRequest(Request::create('/test'));
 
@@ -267,13 +267,13 @@ it('rejects invalid query and validation configuration values', function (string
 
     expect(fn (): QueryConfig => QueryConfig::fromConfig())->toThrow(InvalidArgumentException::class);
 })->with([
-    ['inertia-datatables.query.page', ''],
-    ['inertia-datatables.validation.max_search_length', 0],
-    ['inertia-datatables.validation.max_filter_value_length', 0],
-    ['inertia-datatables.validation.max_filter_values', 0],
-    ['inertia-datatables.validation.max_sorts', 0],
-    ['inertia-datatables.validation.max_filters', 0],
-    ['inertia-datatables.validation.max_searches', 0],
+    ['laravel-datatable.query.page', ''],
+    ['laravel-datatable.validation.max_search_length', 0],
+    ['laravel-datatable.validation.max_filter_value_length', 0],
+    ['laravel-datatable.validation.max_filter_values', 0],
+    ['laravel-datatable.validation.max_sorts', 0],
+    ['laravel-datatable.validation.max_filters', 0],
+    ['laravel-datatable.validation.max_searches', 0],
 ]);
 
 it('serializes DataTableRequest to array correctly', function (): void {

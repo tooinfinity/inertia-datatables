@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Sorting;
+namespace TooInfinity\LaravelDataTable\Sorting;
 
-use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidSortException;
 
 final readonly class Sort
 {

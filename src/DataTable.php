@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables;
+namespace TooInfinity\LaravelDataTable;
 
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Support\Traits\Conditionable;
-use TooInfinity\InertiaDataTables\Exceptions\DuplicateColumnException;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
-use TooInfinity\InertiaDataTables\Processing\DataTableProcessingResult;
-use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
-use TooInfinity\InertiaDataTables\Processing\TableColumns;
+use TooInfinity\LaravelDataTable\Exceptions\DuplicateColumnException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidSortException;
+use TooInfinity\LaravelDataTable\Processing\DataTableProcessingResult;
+use TooInfinity\LaravelDataTable\Processing\QueryProcessor;
+use TooInfinity\LaravelDataTable\Processing\TableColumns;
 
 /**
  * @template TModel of Model

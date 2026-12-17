@@ -3,8 +3,8 @@
 declare(strict_types=1);
 
 use Illuminate\Http\Request;
-use TooInfinity\InertiaDataTables\Searching\Search;
-use TooInfinity\InertiaDataTables\Searching\SearchCollection;
+use TooInfinity\LaravelDataTable\Searching\Search;
+use TooInfinity\LaravelDataTable\Searching\SearchCollection;
 
 describe('SearchCollection', function (): void {
     it('creates empty collection with consistent native and serialized representations', function (): void {

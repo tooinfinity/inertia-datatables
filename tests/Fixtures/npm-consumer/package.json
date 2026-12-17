@@ -1,5 +1,5 @@
 {
-  "name": "inertia-datatables-npm-consumer",
+  "name": "laravel-datatable-npm-consumer",
   "private": true,
   "type": "module",
   "scripts": {

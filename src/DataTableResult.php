@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables;
+namespace TooInfinity\LaravelDataTable;
 
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Contracts\Support\Arrayable;
 use JsonSerializable;
-use TooInfinity\InertiaDataTables\Processing\DataTableProcessingResult;
+use TooInfinity\LaravelDataTable\Processing\DataTableProcessingResult;
 
 /**
  * @template T of object
@@ -75,7 +75,7 @@ final readonly class DataTableResult implements Arrayable, JsonSerializable
         sort($perPageOptions);
 
         /** @var int $debounce */
-        $debounce = config('inertia-datatables.search.debounce', 300);
+        $debounce = config('laravel-datatable.search.debounce', 300);
 
         return new self(
             paginator: $processingResult->paginatorForCompatibility(),

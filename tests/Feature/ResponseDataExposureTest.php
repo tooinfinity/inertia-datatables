@@ -9,10 +9,10 @@ use Illuminate\Database\QueryException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Processing\TableColumns;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Processing\TableColumns;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {

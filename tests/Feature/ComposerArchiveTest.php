@@ -44,7 +44,7 @@ it('ships only runtime package files in the composer archive', function (): void
         throw new RuntimeException('Unable to read the git archive.');
     }
 
-    $archivePath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'inertia-datatables-'.bin2hex(random_bytes(8)).'.zip';
+    $archivePath = sys_get_temp_dir().DIRECTORY_SEPARATOR.'laravel-datatable-'.bin2hex(random_bytes(8)).'.zip';
 
     if (file_put_contents($archivePath, $archive) === false) {
         throw new RuntimeException('Unable to write the git archive to disk.');

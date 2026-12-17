@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Exceptions;
+namespace TooInfinity\LaravelDataTable\Exceptions;
 
 final class InvalidFilterException extends InvalidDataTableException
 {

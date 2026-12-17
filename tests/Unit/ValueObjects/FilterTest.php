@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-use TooInfinity\InertiaDataTables\Filtering\Filter;
+use TooInfinity\LaravelDataTable\Filtering\Filter;
 
 describe('Filter', function (): void {
     it('creates a filter with column and value', function (): void {

@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Searching;
+namespace TooInfinity\LaravelDataTable\Searching;
 
 use JsonSerializable;
 

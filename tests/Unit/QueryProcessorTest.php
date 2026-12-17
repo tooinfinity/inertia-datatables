@@ -3,13 +3,13 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\DataTableResult;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidFilterException;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
-use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\DataTableResult;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidColumnException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidFilterException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidSortException;
+use TooInfinity\LaravelDataTable\Processing\QueryProcessor;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {
@@ -47,7 +47,7 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Jane Smith', 'email' => 'jane@example.com']);
 
         $query = User::query();
-        $request = new DataTableRequest(1, 25, 'john', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, 'john', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request);
 
@@ -61,7 +61,7 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Jane']);
 
         $query = User::query();
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request);
 
@@ -73,8 +73,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Jane', 'email' => 'jane@test.com']);
 
         $query = User::query();
-        $searches = new TooInfinity\InertiaDataTables\Searching\SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('name', 'john')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, $searches, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $searches = new TooInfinity\LaravelDataTable\Searching\SearchCollection([new TooInfinity\LaravelDataTable\Searching\Search('name', 'john')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, $searches, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request);
 
@@ -84,8 +84,8 @@ describe('QueryProcessor', function (): void {
 
     it('throws exception for column search on non-searchable column', function () use ($processor): void {
         $query = User::query();
-        $searches = new TooInfinity\InertiaDataTables\Searching\SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('status', 'active')]); // status is not searchable
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, $searches, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $searches = new TooInfinity\LaravelDataTable\Searching\SearchCollection([new TooInfinity\LaravelDataTable\Searching\Search('status', 'active')]); // status is not searchable
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, $searches, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         expect(fn (): DataTableResult => $processor->process($query, $request))
             ->toThrow(InvalidColumnException::class, 'Column [status] is not allowed for search.');
@@ -96,8 +96,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Jane', 'status' => 'inactive']);
 
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('status', 'active')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('status', 'active')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process($query, $request);
 
@@ -110,8 +110,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Jane', 'is_admin' => false]);
 
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('is_admin', 'true')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('is_admin', 'true')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process($query, $request);
 
@@ -125,8 +125,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Jane', 'is_admin' => false]);
 
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('is_admin', 'false')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('is_admin', 'false')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process($query, $request);
 
@@ -140,8 +140,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Active', 'status' => 'active']);
 
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('status', '0')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('status', '0')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process($query, $request);
 
@@ -155,8 +155,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Active', 'status' => 'active']);
 
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('status', '1')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('status', '1')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process($query, $request);
 
@@ -170,8 +170,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Active', 'status' => 'active']);
 
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('status', 'true')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('status', 'true')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process($query, $request);
 
@@ -185,8 +185,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Active', 'status' => 'active']);
 
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('status', 'false')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('status', 'false')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process($query, $request);
 
@@ -200,8 +200,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Active', 'status' => 'active']);
 
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('status', 'True')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('status', 'True')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process($query, $request);
 
@@ -214,8 +214,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Jane', 'status' => null]);
 
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('status', 'null')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('status', 'null')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process($query, $request);
 
@@ -228,8 +228,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Jane', 'status' => null]);
 
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('status', 'not_null')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('status', 'not_null')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process($query, $request);
 
@@ -242,8 +242,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Jane', 'email' => 'jane@test.com']);
 
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('email', '*@example.com')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('email', '*@example.com')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process($query, $request);
 
@@ -255,7 +255,7 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => $matchingName, 'email' => 'matching@example.test']);
         createUser(['name' => $nonMatchingName, 'email' => 'non-matching@example.test']);
 
-        $request = new DataTableRequest(1, 25, $term, new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, $term, new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process(User::query(), $request);
 
@@ -272,8 +272,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => $matchingName, 'email' => 'matching@example.test']);
         createUser(['name' => $nonMatchingName, 'email' => 'non-matching@example.test']);
 
-        $searches = new TooInfinity\InertiaDataTables\Searching\SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('name', $term)]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, $searches, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $searches = new TooInfinity\LaravelDataTable\Searching\SearchCollection([new TooInfinity\LaravelDataTable\Searching\Search('name', $term)]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, $searches, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process(User::query(), $request);
 
@@ -290,8 +290,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => $matchingName, 'email' => 'matching@example.test']);
         createUser(['name' => $nonMatchingName, 'email' => 'non-matching@example.test']);
 
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('name', $pattern)]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('name', $pattern)]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = $processor->process(User::query(), $request);
 
@@ -309,8 +309,8 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Alpha']);
 
         $query = User::query();
-        $sorts = new TooInfinity\InertiaDataTables\Sorting\SortCollection([new TooInfinity\InertiaDataTables\Sorting\Sort('name', 'asc')]);
-        $request = new DataTableRequest(1, 25, '', $sorts, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $sorts = new TooInfinity\LaravelDataTable\Sorting\SortCollection([new TooInfinity\LaravelDataTable\Sorting\Sort('name', 'asc')]);
+        $request = new DataTableRequest(1, 25, '', $sorts, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request);
 
@@ -323,11 +323,11 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Alpha', 'email' => 'a2@example.com']);
 
         $query = User::query();
-        $sorts = new TooInfinity\InertiaDataTables\Sorting\SortCollection([
-            new TooInfinity\InertiaDataTables\Sorting\Sort('name', 'asc'),
-            new TooInfinity\InertiaDataTables\Sorting\Sort('email', 'desc'),
+        $sorts = new TooInfinity\LaravelDataTable\Sorting\SortCollection([
+            new TooInfinity\LaravelDataTable\Sorting\Sort('name', 'asc'),
+            new TooInfinity\LaravelDataTable\Sorting\Sort('email', 'desc'),
         ]);
-        $request = new DataTableRequest(1, 25, '', $sorts, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', $sorts, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request);
 
@@ -340,7 +340,7 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Alpha']);
 
         $query = User::query();
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request, 'name', 'asc');
 
@@ -358,7 +358,7 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'User 5']);
 
         $query = User::query();
-        $request = new DataTableRequest(1, 10, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 10, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request);
 
@@ -399,7 +399,7 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'User 5']);
 
         $query = User::query();
-        $request = new DataTableRequest(1, 1000, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 1000, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request);
 
@@ -410,7 +410,7 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'John']);
 
         $query = User::query();
-        $request = new DataTableRequest(1, -10, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, -10, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request);
 
@@ -419,7 +419,7 @@ describe('QueryProcessor', function (): void {
 
     it('returns correct columns metadata', function () use ($processor): void {
         $query = User::query();
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request);
 
@@ -443,9 +443,9 @@ describe('QueryProcessor', function (): void {
 
     it('returns correct query state in result', function () use ($processor): void {
         $query = User::query();
-        $sorts = new TooInfinity\InertiaDataTables\Sorting\SortCollection([new TooInfinity\InertiaDataTables\Sorting\Sort('name', 'desc')]);
-        $searches = new TooInfinity\InertiaDataTables\Searching\SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('email', 'example')]);
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('status', 'active')]);
+        $sorts = new TooInfinity\LaravelDataTable\Sorting\SortCollection([new TooInfinity\LaravelDataTable\Sorting\Sort('name', 'desc')]);
+        $searches = new TooInfinity\LaravelDataTable\Searching\SearchCollection([new TooInfinity\LaravelDataTable\Searching\Search('email', 'example')]);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('status', 'active')]);
         $request = new DataTableRequest(2, 15, 'test', $sorts, $searches, $filters);
 
         $result = $processor->process($query, $request);
@@ -466,7 +466,7 @@ describe('QueryProcessor', function (): void {
 
     it('returns config with debounce and per_page_options', function () use ($processor): void {
         $query = User::query();
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request);
 
@@ -480,7 +480,7 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'John']);
 
         $query = DB::table('users');
-        $request = new DataTableRequest(1, 25, 'john', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, 'john', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = $processor->process($query, $request);
 
@@ -489,8 +489,8 @@ describe('QueryProcessor', function (): void {
 
     it('throws exception for unknown column in sort', function () use ($processor): void {
         $query = User::query();
-        $sorts = new TooInfinity\InertiaDataTables\Sorting\SortCollection([new TooInfinity\InertiaDataTables\Sorting\Sort('unknown_column', 'asc')]);
-        $request = new DataTableRequest(1, 25, '', $sorts, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $sorts = new TooInfinity\LaravelDataTable\Sorting\SortCollection([new TooInfinity\LaravelDataTable\Sorting\Sort('unknown_column', 'asc')]);
+        $request = new DataTableRequest(1, 25, '', $sorts, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         expect(fn (): DataTableResult => $processor->process($query, $request))
             ->toThrow(InvalidSortException::class, 'Column [unknown_column] is not sortable.');
@@ -498,8 +498,8 @@ describe('QueryProcessor', function (): void {
 
     it('throws exception for unknown column in filter', function () use ($processor): void {
         $query = User::query();
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('unknown_column', 'value')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('unknown_column', 'value')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         expect(fn (): DataTableResult => $processor->process($query, $request))
             ->toThrow(InvalidFilterException::class, 'Column [unknown_column] is not filterable.');
@@ -507,8 +507,8 @@ describe('QueryProcessor', function (): void {
 
     it('throws exception for unknown column in search', function () use ($processor): void {
         $query = User::query();
-        $searches = new TooInfinity\InertiaDataTables\Searching\SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('unknown_column', 'value')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, $searches, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $searches = new TooInfinity\LaravelDataTable\Searching\SearchCollection([new TooInfinity\LaravelDataTable\Searching\Search('unknown_column', 'value')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, $searches, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         expect(fn (): DataTableResult => $processor->process($query, $request))
             ->toThrow(InvalidColumnException::class, 'Column [unknown_column] is not allowed for search.');
@@ -520,9 +520,9 @@ describe('QueryProcessor', function (): void {
         createUser(['name' => 'Jane Active', 'email' => 'jane@active.com', 'status' => 'active']);
 
         $query = User::query();
-        $sorts = new TooInfinity\InertiaDataTables\Sorting\SortCollection([new TooInfinity\InertiaDataTables\Sorting\Sort('email', 'asc')]);
-        $searches = new TooInfinity\InertiaDataTables\Searching\SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('name', 'john')]);
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('status', 'active')]);
+        $sorts = new TooInfinity\LaravelDataTable\Sorting\SortCollection([new TooInfinity\LaravelDataTable\Sorting\Sort('email', 'asc')]);
+        $searches = new TooInfinity\LaravelDataTable\Searching\SearchCollection([new TooInfinity\LaravelDataTable\Searching\Search('name', 'john')]);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('status', 'active')]);
         $request = new DataTableRequest(1, 25, '', $sorts, $searches, $filters);
 
         $result = $processor->process($query, $request);

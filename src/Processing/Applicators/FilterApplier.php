@@ -2,17 +2,17 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Processing\Applicators;
+namespace TooInfinity\LaravelDataTable\Processing\Applicators;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidFilterException;
-use TooInfinity\InertiaDataTables\Processing\ColumnRegistry;
-use TooInfinity\InertiaDataTables\Processing\RelationResolver;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidFilterException;
+use TooInfinity\LaravelDataTable\Processing\ColumnRegistry;
+use TooInfinity\LaravelDataTable\Processing\RelationResolver;
 
 /**
  * Applies request filters to database queries.

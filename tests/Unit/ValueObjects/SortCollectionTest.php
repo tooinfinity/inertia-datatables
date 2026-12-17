@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use TooInfinity\InertiaDataTables\Sorting\Sort;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Sorting\Sort;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
 
 describe('SortCollection', function (): void {
     it('creates empty collection with consistent native and serialized representations', function (): void {

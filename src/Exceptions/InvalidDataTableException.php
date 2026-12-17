@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Exceptions;
+namespace TooInfinity\LaravelDataTable\Exceptions;
 
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -49,6 +49,6 @@ abstract class InvalidDataTableException extends InvalidArgumentException
 
     private function shouldHandleAsRequestError(): bool
     {
-        return $this->requestError && (bool) config('inertia-datatables.handle_exceptions', true);
+        return $this->requestError && (bool) config('laravel-datatable.handle_exceptions', true);
     }
 }

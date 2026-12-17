@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Processing\Applicators;
+namespace TooInfinity\LaravelDataTable\Processing\Applicators;
 
 use Closure;
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
@@ -10,12 +10,12 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\PostgresConnection;
 use Illuminate\Database\Query\Builder as QueryBuilder;
 use Illuminate\Database\Query\Expression;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
-use TooInfinity\InertiaDataTables\Processing\ColumnRegistry;
-use TooInfinity\InertiaDataTables\Processing\QueryBuilderState;
-use TooInfinity\InertiaDataTables\Processing\RelationResolver;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidColumnException;
+use TooInfinity\LaravelDataTable\Processing\ColumnRegistry;
+use TooInfinity\LaravelDataTable\Processing\QueryBuilderState;
+use TooInfinity\LaravelDataTable\Processing\RelationResolver;
 
 /**
  * Applies global and per-column search constraints to database queries.

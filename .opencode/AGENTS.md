@@ -1,6 +1,6 @@
-# OpenCode Instructions — Inertia Datatables
+# OpenCode Instructions — Laravel DataTable
 
-This repository is a Laravel package (`tooinfinity/inertia-datatables`): server-side DataTables for Laravel + Inertia 3 with React, TanStack Table v9, and shadcn/ui. It combines a PHP backend (`src/`) with framework-neutral TypeScript contracts (`packages/core/`) and a React adapter (`packages/react/`). The registry manifest builds from the React package source; protected compatibility shims remain under `registry/data-table/components/ui/`.
+This repository is a Laravel package (`tooinfinity/laravel-datatable`): server-side DataTables for Laravel + Inertia 3 with React, TanStack Table v9, and shadcn/ui. It combines a PHP backend (`src/`) with framework-neutral TypeScript contracts (`packages/core/`) and a React adapter (`packages/react/`). The registry manifest builds from the React package source; protected compatibility shims remain under `registry/data-table/components/ui/`.
 
 ## Test commands
 

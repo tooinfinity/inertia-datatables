@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables;
+namespace TooInfinity\LaravelDataTable;
 
 use Illuminate\Http\Request;
 use JsonSerializable;
-use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
-use TooInfinity\InertiaDataTables\Searching\SearchCollection;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Filtering\FilterCollection;
+use TooInfinity\LaravelDataTable\Searching\SearchCollection;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
 
 final readonly class DataTableRequest implements JsonSerializable
 {

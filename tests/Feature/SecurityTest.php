@@ -5,12 +5,12 @@ declare(strict_types=1);
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidFilterException;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidColumnException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidFilterException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidSortException;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {
@@ -173,37 +173,37 @@ describe('Security: Malformed Sort Directions', function (): void {
 
     it('rejects invalid sort direction like "ascending"', function (): void {
         // This tests the Sort::make validation
-        expect(fn (): TooInfinity\InertiaDataTables\Sorting\Sort => TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'ascending'))
+        expect(fn (): TooInfinity\LaravelDataTable\Sorting\Sort => TooInfinity\LaravelDataTable\Sorting\Sort::make('name', 'ascending'))
             ->toThrow(InvalidSortException::class, 'Invalid sort direction [ascending]. Expected "asc" or "desc".');
     });
 
     it('rejects invalid sort direction like "DESCENDING"', function (): void {
-        expect(fn (): TooInfinity\InertiaDataTables\Sorting\Sort => TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'DESCENDING'))
+        expect(fn (): TooInfinity\LaravelDataTable\Sorting\Sort => TooInfinity\LaravelDataTable\Sorting\Sort::make('name', 'DESCENDING'))
             ->toThrow(InvalidSortException::class, 'Invalid sort direction [DESCENDING]. Expected "asc" or "desc".');
     });
 
     it('rejects sort direction with extra characters', function (): void {
-        expect(fn (): TooInfinity\InertiaDataTables\Sorting\Sort => TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'asc '))
+        expect(fn (): TooInfinity\LaravelDataTable\Sorting\Sort => TooInfinity\LaravelDataTable\Sorting\Sort::make('name', 'asc '))
             ->toThrow(InvalidSortException::class, 'Invalid sort direction [asc ]. Expected "asc" or "desc".');
     });
 
     it('accepts valid asc direction', function (): void {
-        $sort = TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'asc');
+        $sort = TooInfinity\LaravelDataTable\Sorting\Sort::make('name', 'asc');
         expect($sort->direction)->toBe('asc');
     });
 
     it('accepts valid desc direction', function (): void {
-        $sort = TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'desc');
+        $sort = TooInfinity\LaravelDataTable\Sorting\Sort::make('name', 'desc');
         expect($sort->direction)->toBe('desc');
     });
 
     it('accepts valid ASC direction (case insensitive)', function (): void {
-        $sort = TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'ASC');
+        $sort = TooInfinity\LaravelDataTable\Sorting\Sort::make('name', 'ASC');
         expect($sort->direction)->toBe('asc');
     });
 
     it('accepts valid DESC direction (case insensitive)', function (): void {
-        $sort = TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'DESC');
+        $sort = TooInfinity\LaravelDataTable\Sorting\Sort::make('name', 'DESC');
         expect($sort->direction)->toBe('desc');
     });
 });
@@ -850,9 +850,9 @@ describe('Security: Pagination Limits and Invalid Values', function (): void {
 
     it('respects a custom max_per_page when capping huge pages', function (): void {
         config([
-            'inertia-datatables.default_per_page' => 2,
-            'inertia-datatables.max_per_page' => 2,
-            'inertia-datatables.per_page_options' => [2],
+            'laravel-datatable.default_per_page' => 2,
+            'laravel-datatable.max_per_page' => 2,
+            'laravel-datatable.per_page_options' => [2],
         ]);
 
         makeTestRoute('/security-page-custom-max', [
@@ -872,7 +872,7 @@ describe('Security: Pagination Limits and Invalid Values', function (): void {
     });
 
     it('keeps page 2 intact when max_per_page is PHP_INT_MAX', function (): void {
-        config(['inertia-datatables.max_per_page' => PHP_INT_MAX]);
+        config(['laravel-datatable.max_per_page' => PHP_INT_MAX]);
 
         makeTestRoute('/security-page-huge-max', [
             Column::make('name')->sortable(),
@@ -891,7 +891,7 @@ describe('Security: Pagination Limits and Invalid Values', function (): void {
     });
 
     it('retains page 2 when per_page equals PHP_INT_MAX', function (): void {
-        config(['inertia-datatables.max_per_page' => PHP_INT_MAX]);
+        config(['laravel-datatable.max_per_page' => PHP_INT_MAX]);
 
         makeTestRoute('/security-page-perpage-int-max', [
             Column::make('name')->sortable(),
@@ -1151,9 +1151,9 @@ describe('Security: Unauthorized Capabilities', function (): void {
 
 describe('Security: QueryConfig Custom Parameter Names', function (): void {
     it('uses custom query parameter names from config', function (): void {
-        config(['inertia-datatables.query.sort' => 'order_by']);
-        config(['inertia-datatables.query.filters' => 'where']);
-        config(['inertia-datatables.query.searches' => 'find']);
+        config(['laravel-datatable.query.sort' => 'order_by']);
+        config(['laravel-datatable.query.filters' => 'where']);
+        config(['laravel-datatable.query.searches' => 'find']);
 
         makeTestRoute('/security-custom-params', [
             Column::make('name')->searchable()->sortable()->filterable(),

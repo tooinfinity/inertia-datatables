@@ -352,13 +352,13 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
 
         if (!/^[a-zA-Z][a-zA-Z0-9_-]*$/.test(queryKey)) {
             throw new Error(
-                '[inertia-datatables] queryKey must start with a letter and contain only letters, numbers, underscores, or hyphens.'
+                '[laravel-datatable] queryKey must start with a letter and contain only letters, numbers, underscores, or hyphens.'
             );
         }
 
         if (Object.values(keys).includes(queryKey)) {
             throw new Error(
-                `[inertia-datatables] queryKey "${queryKey}" cannot match a configured query parameter name.`
+                `[laravel-datatable] queryKey "${queryKey}" cannot match a configured query parameter name.`
             );
         }
 
@@ -547,7 +547,7 @@ export function useDataTable<TData extends RowData = Record<string, unknown>>({
         warnedPropRef.current = dataPropName;
 
         console.warn(
-            `[inertia-datatables] The Inertia page prop "${dataPropName}" was not found on the current page. ` +
+            `[laravel-datatable] The Inertia page prop "${dataPropName}" was not found on the current page. ` +
                 'Partial reloads will not refresh the table. Pass the correct "dataPropName" to <DataTable />.'
         );
     }, [pageProps, dataPropName]);

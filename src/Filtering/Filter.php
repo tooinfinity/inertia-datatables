@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Filtering;
+namespace TooInfinity\LaravelDataTable\Filtering;
 
 use JsonSerializable;
 

@@ -2,8 +2,8 @@
 
 declare(strict_types=1);
 
-use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
-use TooInfinity\InertiaDataTables\Sorting\Sort;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidSortException;
+use TooInfinity\LaravelDataTable\Sorting\Sort;
 
 describe('Sort', function (): void {
     it('creates a sort with default ascending direction', function (): void {

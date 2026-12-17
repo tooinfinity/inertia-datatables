@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables;
+namespace TooInfinity\LaravelDataTable;
 
 use BackedEnum;
 use Closure;

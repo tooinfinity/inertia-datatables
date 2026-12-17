@@ -81,7 +81,7 @@ jobs:
         run: |
           composer config repositories.tooinfinity path ../
           composer config minimum-stability dev
-          composer require tooinfinity/inertia-datatables --no-interaction --no-scripts
+          composer require tooinfinity/laravel-datatable --no-interaction --no-scripts
 
       - name: Generate wayfinder routes and actions
         working-directory: ${{ matrix.directory }}

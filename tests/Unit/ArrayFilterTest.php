@@ -5,14 +5,14 @@ declare(strict_types=1);
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidFilterException;
-use TooInfinity\InertiaDataTables\Filtering\Filter;
-use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
-use TooInfinity\InertiaDataTables\Processing\QueryProcessor;
-use TooInfinity\InertiaDataTables\Searching\SearchCollection;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidFilterException;
+use TooInfinity\LaravelDataTable\Filtering\Filter;
+use TooInfinity\LaravelDataTable\Filtering\FilterCollection;
+use TooInfinity\LaravelDataTable\Processing\QueryProcessor;
+use TooInfinity\LaravelDataTable\Searching\SearchCollection;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
 use Workbench\App\Models\Post;
 use Workbench\App\Models\User;
 
@@ -187,7 +187,7 @@ describe('QueryProcessor: Array filter application', function (): void {
         $filters = new FilterCollection([new Filter('status', ['active', 'invalid'])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => $processor->process(User::query(), $request))
             ->toThrow(InvalidFilterException::class, "Value 'invalid' is not in allowed options");
     });
 
@@ -234,7 +234,7 @@ describe('QueryProcessor: Array filter application', function (): void {
 
     it('combines array filter with column search', function () use ($processor): void {
         $filters = new FilterCollection([new Filter('status', ['active', 'inactive'])]);
-        $searches = new SearchCollection([new TooInfinity\InertiaDataTables\Searching\Search('name', 'jo')]);
+        $searches = new SearchCollection([new TooInfinity\LaravelDataTable\Searching\Search('name', 'jo')]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, $searches, $filters);
 
         $result = $processor->process(User::query(), $request);
@@ -245,7 +245,7 @@ describe('QueryProcessor: Array filter application', function (): void {
 
     it('combines array filter with sort', function () use ($processor): void {
         $filters = new FilterCollection([new Filter('status', ['active', 'inactive'])]);
-        $sorts = new SortCollection([new TooInfinity\InertiaDataTables\Sorting\Sort('name', 'asc')]);
+        $sorts = new SortCollection([new TooInfinity\LaravelDataTable\Sorting\Sort('name', 'asc')]);
         $request = new DataTableRequest(1, 25, '', $sorts, new SearchCollection, $filters);
 
         $result = $processor->process(User::query(), $request);
@@ -332,7 +332,7 @@ describe('QueryProcessor: multi_select filter application', function (): void {
         $filters = new FilterCollection([new Filter('status', ['active', 'invalid'])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => $processor->process(User::query(), $request))
             ->toThrow(InvalidFilterException::class, "Value 'invalid' is not in allowed options");
     });
 
@@ -340,7 +340,7 @@ describe('QueryProcessor: multi_select filter application', function (): void {
         $filters = new FilterCollection([new Filter('status', [['nested' => 'value']])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => $processor->process(User::query(), $request))
             ->toThrow(InvalidFilterException::class, 'Nested arrays are not allowed');
     });
 
@@ -348,7 +348,7 @@ describe('QueryProcessor: multi_select filter application', function (): void {
         $filters = new FilterCollection([new Filter('status', ['unexpected' => 'active'])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => $processor->process(User::query(), $request))
             ->toThrow(InvalidFilterException::class, 'Nested arrays are not allowed');
     });
 
@@ -356,7 +356,7 @@ describe('QueryProcessor: multi_select filter application', function (): void {
         $filters = new FilterCollection([new Filter('status', ['active', new stdClass])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $processor->process(User::query(), $request))
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => $processor->process(User::query(), $request))
             ->toThrow(InvalidFilterException::class, 'Filter values must be scalar or null');
     });
 
@@ -426,7 +426,7 @@ describe('QueryProcessor: multi_select filter application', function (): void {
         $filters = new FilterCollection([new Filter('status', ['active'])]);
         $request = new DataTableRequest(1, 25, '', new SortCollection, new SearchCollection, $filters);
 
-        expect(fn (): TooInfinity\InertiaDataTables\DataTableResult => $noOptionsProcessor->process(User::query(), $request))
+        expect(fn (): TooInfinity\LaravelDataTable\DataTableResult => $noOptionsProcessor->process(User::query(), $request))
             ->toThrow(InvalidFilterException::class, 'No filter options configured for multi_select filter');
     });
 

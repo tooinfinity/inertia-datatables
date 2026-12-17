@@ -7,9 +7,9 @@ use Illuminate\Database\Capsule\Manager as Capsule;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Grammar;
 use Illuminate\Database\Query\Expression;
-use TooInfinity\InertiaDataTables\Processing\Projection;
-use TooInfinity\InertiaDataTables\Processing\StableOrdering;
-use TooInfinity\InertiaDataTables\Processing\TableColumns;
+use TooInfinity\LaravelDataTable\Processing\Projection;
+use TooInfinity\LaravelDataTable\Processing\StableOrdering;
+use TooInfinity\LaravelDataTable\Processing\TableColumns;
 
 $autoload = $argv[1] ?? null;
 
@@ -18,7 +18,7 @@ if (! is_string($autoload) || ! is_file($autoload)) {
 }
 
 $loader = require $autoload;
-$loader->addPsr4('TooInfinity\\InertiaDataTables\\', dirname(__DIR__, 2).'/src/');
+$loader->addPsr4('TooInfinity\\LaravelDataTable\\', dirname(__DIR__, 2).'/src/');
 
 $capsule = new Capsule;
 $capsule->addConnection([

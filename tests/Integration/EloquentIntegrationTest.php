@@ -3,9 +3,9 @@
 declare(strict_types=1);
 
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
 use Workbench\App\Models\Post;
 use Workbench\App\Models\User;
 
@@ -53,13 +53,13 @@ it('provides safely projected records and pagination through the processing boun
             page: 1,
             perPage: 1,
             search: '',
-            sorts: new TooInfinity\InertiaDataTables\Sorting\SortCollection,
-            searches: new TooInfinity\InertiaDataTables\Searching\SearchCollection,
-            filters: new TooInfinity\InertiaDataTables\Filtering\FilterCollection,
+            sorts: new TooInfinity\LaravelDataTable\Sorting\SortCollection,
+            searches: new TooInfinity\LaravelDataTable\Searching\SearchCollection,
+            filters: new TooInfinity\LaravelDataTable\Filtering\FilterCollection,
         ));
 
-    expect($processed)->toBeInstanceOf(TooInfinity\InertiaDataTables\Processing\DataTableProcessingResult::class)
-        ->not->toBeInstanceOf(TooInfinity\InertiaDataTables\DataTableResult::class)
+    expect($processed)->toBeInstanceOf(TooInfinity\LaravelDataTable\Processing\DataTableProcessingResult::class)
+        ->not->toBeInstanceOf(TooInfinity\LaravelDataTable\DataTableResult::class)
         ->and($processed->pagination())->toBe([
             'current_page' => 1,
             'per_page' => 1,
@@ -92,17 +92,17 @@ describe('Integration: Isolated DataTable processing', function (): void {
             1,
             25,
             '',
-            new TooInfinity\InertiaDataTables\Sorting\SortCollection,
-            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
-            new TooInfinity\InertiaDataTables\Filtering\FilterCollection([TooInfinity\InertiaDataTables\Filtering\Filter::make('status', 'active')]),
+            new TooInfinity\LaravelDataTable\Sorting\SortCollection,
+            new TooInfinity\LaravelDataTable\Searching\SearchCollection,
+            new TooInfinity\LaravelDataTable\Filtering\FilterCollection([TooInfinity\LaravelDataTable\Filtering\Filter::make('status', 'active')]),
         );
         $inactiveRequest = new DataTableRequest(
             1,
             25,
             '',
-            new TooInfinity\InertiaDataTables\Sorting\SortCollection,
-            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
-            new TooInfinity\InertiaDataTables\Filtering\FilterCollection([TooInfinity\InertiaDataTables\Filtering\Filter::make('status', 'inactive')]),
+            new TooInfinity\LaravelDataTable\Sorting\SortCollection,
+            new TooInfinity\LaravelDataTable\Searching\SearchCollection,
+            new TooInfinity\LaravelDataTable\Filtering\FilterCollection([TooInfinity\LaravelDataTable\Filtering\Filter::make('status', 'inactive')]),
         );
 
         $activeResult = $table->handle($activeRequest);
@@ -126,17 +126,17 @@ describe('Integration: Isolated DataTable processing', function (): void {
             1,
             25,
             '',
-            new TooInfinity\InertiaDataTables\Sorting\SortCollection([TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'desc')]),
-            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
-            new TooInfinity\InertiaDataTables\Filtering\FilterCollection,
+            new TooInfinity\LaravelDataTable\Sorting\SortCollection([TooInfinity\LaravelDataTable\Sorting\Sort::make('name', 'desc')]),
+            new TooInfinity\LaravelDataTable\Searching\SearchCollection,
+            new TooInfinity\LaravelDataTable\Filtering\FilterCollection,
         );
         $ascendingRequest = new DataTableRequest(
             1,
             25,
             '',
-            new TooInfinity\InertiaDataTables\Sorting\SortCollection([TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'asc')]),
-            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
-            new TooInfinity\InertiaDataTables\Filtering\FilterCollection,
+            new TooInfinity\LaravelDataTable\Sorting\SortCollection([TooInfinity\LaravelDataTable\Sorting\Sort::make('name', 'asc')]),
+            new TooInfinity\LaravelDataTable\Searching\SearchCollection,
+            new TooInfinity\LaravelDataTable\Filtering\FilterCollection,
         );
 
         $descendingResult = $table->handle($descendingRequest);
@@ -165,17 +165,17 @@ describe('Integration: Isolated DataTable processing', function (): void {
             1,
             25,
             '',
-            new TooInfinity\InertiaDataTables\Sorting\SortCollection([TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'desc')]),
-            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
-            new TooInfinity\InertiaDataTables\Filtering\FilterCollection([TooInfinity\InertiaDataTables\Filtering\Filter::make('status', 'active')]),
+            new TooInfinity\LaravelDataTable\Sorting\SortCollection([TooInfinity\LaravelDataTable\Sorting\Sort::make('name', 'desc')]),
+            new TooInfinity\LaravelDataTable\Searching\SearchCollection,
+            new TooInfinity\LaravelDataTable\Filtering\FilterCollection([TooInfinity\LaravelDataTable\Filtering\Filter::make('status', 'active')]),
         );
         $inactiveRequest = new DataTableRequest(
             1,
             25,
             '',
-            new TooInfinity\InertiaDataTables\Sorting\SortCollection([TooInfinity\InertiaDataTables\Sorting\Sort::make('name', 'asc')]),
-            new TooInfinity\InertiaDataTables\Searching\SearchCollection,
-            new TooInfinity\InertiaDataTables\Filtering\FilterCollection([TooInfinity\InertiaDataTables\Filtering\Filter::make('status', 'inactive')]),
+            new TooInfinity\LaravelDataTable\Sorting\SortCollection([TooInfinity\LaravelDataTable\Sorting\Sort::make('name', 'asc')]),
+            new TooInfinity\LaravelDataTable\Searching\SearchCollection,
+            new TooInfinity\LaravelDataTable\Filtering\FilterCollection([TooInfinity\LaravelDataTable\Filtering\Filter::make('status', 'inactive')]),
         );
 
         $activeResult = $activeDescending->handle($activeRequest);
@@ -203,7 +203,7 @@ describe('Integration: Eloquent Scopes', function (): void {
             Column::make('status')->filterable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = DataTable::query(User::query())
             ->columns($columns)
@@ -227,7 +227,7 @@ describe('Integration: Eloquent Scopes', function (): void {
             Column::make('role')->filterable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         // Apply local scope before DataTable
         $result = DataTable::query(User::query()->where('role', 'admin'))
@@ -252,8 +252,8 @@ describe('Integration: Eloquent Scopes', function (): void {
             Column::make('role')->filterable()->sortable(),
         ];
 
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('role', 'admin')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('role', 'admin')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         $result = DataTable::query(User::query())
             ->columns($columns)
@@ -281,7 +281,7 @@ describe('Integration: Relationships', function (): void {
             Column::make('email')->searchable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         // Eager load posts relationship
         $result = DataTable::query(User::query()->with('posts'))
@@ -303,7 +303,7 @@ describe('Integration: Relationships', function (): void {
             Column::make('name')->searchable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         // Filter users who have posts
         $result = DataTable::query(User::query()->has('posts'))
@@ -325,7 +325,7 @@ describe('Integration: Relationships', function (): void {
             Column::make('name')->searchable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         // Filter users who have published posts
         $result = DataTable::query(User::query()->whereHas('posts', function ($q): void {
@@ -349,7 +349,7 @@ describe('Integration: Soft Deletes', function (): void {
             Column::make('name')->searchable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = DataTable::query(User::query())
             ->columns($columns)
@@ -369,7 +369,7 @@ describe('Integration: Soft Deletes', function (): void {
             Column::make('name')->searchable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = DataTable::query(User::withTrashed())
             ->columns($columns)
@@ -388,7 +388,7 @@ describe('Integration: Soft Deletes', function (): void {
             Column::make('name')->searchable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = DataTable::query(User::onlyTrashed())
             ->columns($columns)
@@ -410,8 +410,8 @@ describe('Integration: Soft Deletes', function (): void {
             Column::make('status')->filterable()->sortable(),
         ];
 
-        $filters = new TooInfinity\InertiaDataTables\Filtering\FilterCollection([new TooInfinity\InertiaDataTables\Filtering\Filter('status', 'active')]);
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, $filters);
+        $filters = new TooInfinity\LaravelDataTable\Filtering\FilterCollection([new TooInfinity\LaravelDataTable\Filtering\Filter('status', 'active')]);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, $filters);
 
         // Default query (excludes soft deleted) + filter
         $result = DataTable::query(User::query())
@@ -440,7 +440,7 @@ describe('Integration: Soft Deletes', function (): void {
             Column::make('status')->filterable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         // Query posts with soft deletes
         $result = DataTable::query(Post::query())
@@ -463,7 +463,7 @@ describe('Integration: Soft Deletes', function (): void {
             Column::make('status')->filterable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         $result = DataTable::query(Post::withTrashed())
             ->columns($columns)
@@ -483,7 +483,7 @@ describe('Integration: Select Columns', function (): void {
             Column::make('email')->searchable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         // Select only specific columns
         $result = DataTable::query(User::query()->select('id', 'name'))
@@ -505,7 +505,7 @@ describe('Integration: Select Columns', function (): void {
             Column::make('email')->searchable()->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, 'john', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, 'john', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         // Select only specific columns but search on both
         $result = DataTable::query(User::query()->select('id', 'name', 'email'))
@@ -529,7 +529,7 @@ describe('Integration: Group By / Having', function (): void {
             Column::make('posts_count')->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         // Group posts by user_id
         $result = DataTable::query(
@@ -558,7 +558,7 @@ describe('Integration: Complex Queries', function (): void {
             Column::make('posts_count')->sortable(),
         ];
 
-        $request = new DataTableRequest(1, 25, '', new TooInfinity\InertiaDataTables\Sorting\SortCollection, new TooInfinity\InertiaDataTables\Searching\SearchCollection, new TooInfinity\InertiaDataTables\Filtering\FilterCollection);
+        $request = new DataTableRequest(1, 25, '', new TooInfinity\LaravelDataTable\Sorting\SortCollection, new TooInfinity\LaravelDataTable\Searching\SearchCollection, new TooInfinity\LaravelDataTable\Filtering\FilterCollection);
 
         // Subquery to count posts
         $result = DataTable::query(

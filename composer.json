@@ -1,12 +1,12 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "tooinfinity/inertia-datatables",
+    "name": "tooinfinity/laravel-datatable",
     "description": "Server-side DataTables for Laravel + Inertia 3 with React, TanStack Table v9, and shadcn/ui",
     "type": "library",
     "keywords": [
         "laravel",
         "tooinfinity",
-        "inertia-datatables",
+        "laravel-datatable",
         "inertia",
         "inertiajs",
         "datatable",
@@ -15,10 +15,10 @@
         "tanstack-table",
         "server-side"
     ],
-    "homepage": "https://github.com/tooinfinity/inertia-datatables",
+    "homepage": "https://github.com/tooinfinity/laravel-datatable",
     "support": {
-        "issues": "https://github.com/tooinfinity/inertia-datatables/issues",
-        "source": "https://github.com/tooinfinity/inertia-datatables"
+        "issues": "https://github.com/tooinfinity/laravel-datatable/issues",
+        "source": "https://github.com/tooinfinity/laravel-datatable"
     },
     "license": "MIT",
     "authors": [
@@ -53,12 +53,12 @@
     },
     "autoload": {
         "psr-4": {
-            "TooInfinity\\InertiaDataTables\\": "src/"
+            "TooInfinity\\LaravelDataTable\\": "src/"
         }
     },
     "autoload-dev": {
         "psr-4": {
-            "TooInfinity\\InertiaDataTables\\Tests\\": "tests/",
+            "TooInfinity\\LaravelDataTable\\Tests\\": "tests/",
             "Workbench\\App\\": "workbench/app/",
             "Workbench\\Database\\Factories\\": "workbench/database/factories/",
             "Workbench\\Database\\Seeders\\": "workbench/database/seeders/"
@@ -124,7 +124,7 @@
     "extra": {
         "laravel": {
             "providers": [
-                "TooInfinity\\InertiaDataTables\\InertiaDataTablesServiceProvider"
+                "TooInfinity\\LaravelDataTable\\LaravelDataTableServiceProvider"
             ]
         }
     },

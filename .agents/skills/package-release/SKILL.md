@@ -28,11 +28,11 @@ Prepare a safe, manually controlled package release checklist and implementation
    - Review merged PRs and commits since the last tag.
    - Format every entry preserving the exact package changelog style:
      ```markdown
-     - <commit subject> ([#<issue-number>](https://github.com/tooinfinity/inertia-datatables/issues/<issue-number>)) ([<short-sha>](https://github.com/tooinfinity/inertia-datatables/commit/<full-sha>))
+     - <commit subject> ([#<issue-number>](https://github.com/tooinfinity/laravel-datatable/issues/<issue-number>)) ([<short-sha>](https://github.com/tooinfinity/laravel-datatable/commit/<full-sha>))
      ```
      For example:
      ```markdown
-     - add column alignment support to data tables ([#161](https://github.com/tooinfinity/inertia-datatables/issues/161)) ([c49c056](https://github.com/tooinfinity/inertia-datatables/commit/c49c056ce5f6dfdd27f430e8c9f0d4fff3a9129a))
+     - add column alignment support to data tables ([#161](https://github.com/tooinfinity/laravel-datatable/issues/161)) ([c49c056](https://github.com/tooinfinity/laravel-datatable/commit/c49c056ce5f6dfdd27f430e8c9f0d4fff3a9129a))
      ```
    - Group entries into conventional categories (e.g., `### Features`, `### Bug Fixes`, `### Breaking Changes`) matching the existing `CHANGELOG.md` structure.
 4. **Create the GitHub Release manually (maintainer action):**

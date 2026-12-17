@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Tests;
+namespace TooInfinity\LaravelDataTable\Tests;
 
 use Workbench\App\Models\User;
 

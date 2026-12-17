@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\DataTableResult;
-use TooInfinity\InertiaDataTables\QueryConfig;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\DataTableResult;
+use TooInfinity\LaravelDataTable\QueryConfig;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {
@@ -126,9 +126,9 @@ it('lets a client per-page value override the table default', function (): void 
 });
 
 it('normalizes per-page options and includes the effective page size', function (): void {
-    config()->set('inertia-datatables.default_per_page', 33);
-    config()->set('inertia-datatables.max_per_page', 50);
-    config()->set('inertia-datatables.per_page_options', [25, 10, 25, 33]);
+    config()->set('laravel-datatable.default_per_page', 33);
+    config()->set('laravel-datatable.max_per_page', 50);
+    config()->set('laravel-datatable.per_page_options', [25, 10, 25, 33]);
 
     $request = DataTableRequest::fromRequest(Request::create('/test'));
 
@@ -145,7 +145,7 @@ it('normalizes per-page options and includes the effective page size', function 
 
 it('validates pagination configuration when processing an explicit request', function (): void {
     $request = DataTableRequest::fromRequest(Request::create('/test'));
-    config()->set('inertia-datatables.per_page_options', [10, 101]);
+    config()->set('laravel-datatable.per_page_options', [10, 101]);
 
     expect(fn (): DataTableResult => DataTable::query(User::query())
         ->columns([Column::make('name')->sortable()])
@@ -301,7 +301,7 @@ it('returns config with debounce and per_page_options', function (): void {
 });
 
 it('returns configured max_sorts in response config', function (): void {
-    config()->set('inertia-datatables.validation.max_sorts', 3);
+    config()->set('laravel-datatable.validation.max_sorts', 3);
 
     $request = DataTableRequest::fromRequest(Request::create('/test'));
 

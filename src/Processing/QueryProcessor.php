@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Processing;
+namespace TooInfinity\LaravelDataTable\Processing;
 
 use Illuminate\Database\Eloquent\Builder as EloquentBuilder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Query\Builder as QueryBuilder;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\DataTableResult;
-use TooInfinity\InertiaDataTables\Processing\Applicators\FilterApplier;
-use TooInfinity\InertiaDataTables\Processing\Applicators\SearchApplier;
-use TooInfinity\InertiaDataTables\Processing\Applicators\SortApplier;
-use TooInfinity\InertiaDataTables\QueryConfig;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\DataTableResult;
+use TooInfinity\LaravelDataTable\Processing\Applicators\FilterApplier;
+use TooInfinity\LaravelDataTable\Processing\Applicators\SearchApplier;
+use TooInfinity\LaravelDataTable\Processing\Applicators\SortApplier;
+use TooInfinity\LaravelDataTable\QueryConfig;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
 
 /**
  * Orchestrates query processing: columns, eager loads, filters, searches, sorts, and pagination.

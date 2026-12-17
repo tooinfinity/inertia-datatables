@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 use Illuminate\Support\ServiceProvider;
-use TooInfinity\InertiaDataTables\InertiaDataTablesServiceProvider;
+use TooInfinity\LaravelDataTable\LaravelDataTableServiceProvider;
 
 it('skips publishing configuration outside the console', function (): void {
     $application = app();
@@ -16,11 +16,11 @@ it('skips publishing configuration outside the console', function (): void {
         ServiceProvider::$publishes = [];
         ServiceProvider::$publishGroups = [];
         $consoleProperty->setValue($application, false);
-        (new InertiaDataTablesServiceProvider($application))->boot();
+        (new LaravelDataTableServiceProvider($application))->boot();
 
-        expect(ServiceProvider::pathsToPublish(InertiaDataTablesServiceProvider::class))->toBeEmpty()
-            ->and(ServiceProvider::pathsToPublish(group: 'inertia-datatables'))->toBeEmpty()
-            ->and(ServiceProvider::pathsToPublish(group: 'inertia-datatables-config'))->toBeEmpty();
+        expect(ServiceProvider::pathsToPublish(LaravelDataTableServiceProvider::class))->toBeEmpty()
+            ->and(ServiceProvider::pathsToPublish(group: 'laravel-datatable'))->toBeEmpty()
+            ->and(ServiceProvider::pathsToPublish(group: 'laravel-datatable-config'))->toBeEmpty();
     } finally {
         $consoleProperty->setValue($application, $original);
         ServiceProvider::$publishes = $originalPublishes;

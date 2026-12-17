@@ -6,14 +6,14 @@ use Illuminate\Http\Request;
 use Illuminate\Session\Middleware\StartSession;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Route;
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\DataTable;
-use TooInfinity\InertiaDataTables\DataTableRequest;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
-use TooInfinity\InertiaDataTables\Filtering\Filter;
-use TooInfinity\InertiaDataTables\Filtering\FilterCollection;
-use TooInfinity\InertiaDataTables\Searching\SearchCollection;
-use TooInfinity\InertiaDataTables\Sorting\SortCollection;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\DataTable;
+use TooInfinity\LaravelDataTable\DataTableRequest;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidSortException;
+use TooInfinity\LaravelDataTable\Filtering\Filter;
+use TooInfinity\LaravelDataTable\Filtering\FilterCollection;
+use TooInfinity\LaravelDataTable\Searching\SearchCollection;
+use TooInfinity\LaravelDataTable\Sorting\SortCollection;
 use Workbench\App\Models\User;
 
 it('renders invalid request parameters as unprocessable validation errors', function (string $query, string $message): void {
@@ -122,7 +122,7 @@ it('does not report invalid request parameters as server errors', function (): v
 });
 
 it('allows package exception handling to be disabled', function (): void {
-    config()->set('inertia-datatables.handle_exceptions', false);
+    config()->set('laravel-datatable.handle_exceptions', false);
     Log::spy();
 
     makeTestRoute('/exception-handling-disabled', [
@@ -225,7 +225,7 @@ describe('malformed filter input', function (): void {
     ]);
 
     it('returns 500 for malformed filters when exception handling is disabled', function (string $query): void {
-        config()->set('inertia-datatables.handle_exceptions', false);
+        config()->set('laravel-datatable.handle_exceptions', false);
 
         makeTestRoute('/malformed-filter-disabled', [
             Column::make('name')->searchable()->sortable(),

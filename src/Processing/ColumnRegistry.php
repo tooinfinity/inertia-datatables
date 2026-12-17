@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace TooInfinity\InertiaDataTables\Processing;
+namespace TooInfinity\LaravelDataTable\Processing;
 
-use TooInfinity\InertiaDataTables\Column;
-use TooInfinity\InertiaDataTables\Exceptions\DuplicateColumnException;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidColumnException;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidFilterException;
-use TooInfinity\InertiaDataTables\Exceptions\InvalidSortException;
+use TooInfinity\LaravelDataTable\Column;
+use TooInfinity\LaravelDataTable\Exceptions\DuplicateColumnException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidColumnException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidFilterException;
+use TooInfinity\LaravelDataTable\Exceptions\InvalidSortException;
 
 /**
  * Indexed column lookup with up-front request validation and field/alias resolution.
@@ -73,7 +73,7 @@ final readonly class ColumnRegistry
      * Existence is the only thing checked here; filterable/searchable/sortable
      * constraints are enforced when each operation is applied.
      */
-    public function validateRequest(\TooInfinity\InertiaDataTables\DataTableRequest $request): void
+    public function validateRequest(\TooInfinity\LaravelDataTable\DataTableRequest $request): void
     {
         foreach ($request->sorts->all() as $sort) {
             if (! isset($this->index[$sort->column])) {

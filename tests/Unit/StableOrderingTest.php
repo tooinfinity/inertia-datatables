@@ -4,9 +4,9 @@ declare(strict_types=1);
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
-use TooInfinity\InertiaDataTables\Processing\Projection;
-use TooInfinity\InertiaDataTables\Processing\StableOrdering;
-use TooInfinity\InertiaDataTables\Processing\TableColumns;
+use TooInfinity\LaravelDataTable\Processing\Projection;
+use TooInfinity\LaravelDataTable\Processing\StableOrdering;
+use TooInfinity\LaravelDataTable\Processing\TableColumns;
 use Workbench\App\Models\User;
 
 beforeEach(function (): void {
