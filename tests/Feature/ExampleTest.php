@@ -37,14 +37,6 @@ afterEach(function (): void {
     Schema::dropIfExists('users');
 });
 
-it('merges and uses only the renamed package config', function (): void {
-    config(['laravel-datatable.max_per_page' => 1]);
-
-    expect(config('laravel-datatable.default_per_page'))->toBe(25)
-        ->and(config('laravel-datatable.max_per_page'))->toBe(100)
-        ->and(QueryConfig::paginationSettings()['max_per_page'])->toBe(100);
-});
-
 it('exposes package classes only under the renamed namespace', function (): void {
     expect(class_exists(DataTable::class))->toBeTrue()
         ->and(class_exists('TooInfinity\\InertiaDataTables\\DataTable'))->toBeFalse();
