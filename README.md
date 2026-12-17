@@ -7,45 +7,142 @@
 
 Server-side data tables for Laravel and Inertia, with React components for searchable, sortable, and filterable data.
 
-## Requirements
+## Installation
 
-- PHP 8.3+
-- Laravel 12 or 13
-- For the React frontend: Inertia React 3, React 19, and TanStack Table 9
+### Backend
 
-## Install
+Install the Laravel package:
 
 ```bash
 composer require tooinfinity/laravel-datatable
+```
+
+Publish the configuration file:
+
+```bash
 php artisan vendor:publish --tag="laravel-datatable-config"
 ```
 
-## Use
+### Frontend
 
-Build a table from an Eloquent or Query Builder query, then return its response as an Inertia prop:
+Choose one of the following installation methods.
+
+#### Option 1: npm
+
+Install the React adapter and its peer dependencies:
+
+```bash
+npm install @tooinfinity/laravel-datatable-react react react-dom @inertiajs/react @tanstack/react-table @radix-ui/react-dropdown-menu
+npm install -D @types/react
+```
+
+Import the component and types:
+
+```tsx
+import {
+    DataTable,
+    type DataTableResponse,
+} from '@tooinfinity/laravel-datatable-react';
+```
+
+With Tailwind CSS 4, register the package in your application stylesheet:
+
+```css
+@source "../node_modules/@tooinfinity/laravel-datatable-react";
+```
+
+#### Option 2: shadcn registry
+
+Add the registry to your `components.json`:
+
+```json
+{
+    "registries": {
+        "@laravel-datatable": "https://raw.githubusercontent.com/tooinfinity/laravel-datatable/main/public/r/{name}.json"
+    }
+}
+```
+
+Install the component:
+
+```bash
+npx shadcn@latest add @laravel-datatable/data-table
+```
+
+This installs editable component source files into your application. You own the installed files and can customize them as needed.
+
+For reproducible installations, use the registry JSON from a specific release tag instead of `main`.
+
+## Usage
+
+### Backend
+
+Build a DataTable from an Eloquent query:
 
 ```php
 use App\Models\User;
 use TooInfinity\LaravelDataTable\Column;
 use TooInfinity\LaravelDataTable\DataTable;
 
-$users = DataTable::query(User::query())
-    ->columns([
-        Column::make('name')->searchable()->sortable(),
-        Column::make('email')->searchable(),
-        Column::make('status')->filterable(),
-    ])
-    ->responseKey('id')
-    ->handle();
+public function index()
+{
+    $users = DataTable::query(User::query())
+        ->columns([
+            Column::make('name')
+                ->label('Name')
+                ->searchable()
+                ->sortable(),
 
-return inertia('Users/Index', ['users' => $users]);
+            Column::make('email')
+                ->label('Email')
+                ->searchable()
+                ->sortable(),
+
+            Column::make('created_at')
+                ->label('Created')
+                ->sortable(),
+        ])
+        ->responseKey('id')
+        ->defaultSort('created_at', 'desc')
+        ->handle();
+
+    return inertia('Users/Index', [
+        'users' => $users,
+    ]);
+}
 ```
 
-Choose how to add the React table to your application: install the maintained npm package, or copy editable source with the shadcn registry.
+### Frontend
+
+Pass the response to the React DataTable component:
+
+```tsx
+import {
+    DataTable,
+    type DataTableResponse,
+} from '@tooinfinity/laravel-datatable-react';
+
+type User = {
+    id: number;
+    name: string;
+    email: string;
+    created_at: string;
+};
+
+type Props = {
+    users: DataTableResponse<User>;
+};
+
+export default function Index({ users }: Props) {
+    return <DataTable<User> data={users} dataPropName="users" />;
+}
+```
+
+The component handles pagination, sorting, searching, and filtering through Inertia visits. `dataPropName` should match the Inertia page prop so partial reloads refresh the table.
 
 ## Documentation
 
-**[Read the documentation](https://tooinfinity.github.io/laravel-datatable/)** for installation options, backend and frontend usage, configuration, and the response contract.
+**[Read the documentation](https://tooinfinity.github.io/laravel-datatable/)** for detailed installation options, backend and frontend usage, configuration, and the response contract.
 
 - [Migration from `tooinfinity/inertia-datatables`](https://tooinfinity.github.io/laravel-datatable/getting-started.html#upgrading-from-tooinfinityinertia-datatables)
 - [Changelog](CHANGELOG.md)
