@@ -161,7 +161,6 @@ The component handles pagination, sorting, searching, and filtering through Iner
 
 **[Read the documentation](https://tooinfinity.github.io/laravel-datatable/)** for detailed installation options, backend and frontend usage, configuration, and the response contract.
 
-- [Migration from `tooinfinity/inertia-datatables`](https://tooinfinity.github.io/laravel-datatable/getting-started.html#upgrading-from-tooinfinityinertia-datatables)
 - [Changelog](CHANGELOG.md)
 - [Contributing](https://github.com/tooinfinity/laravel-datatable/blob/main/.github/CONTRIBUTING.md)
 - [Security policy](https://github.com/tooinfinity/laravel-datatable/blob/main/.github/SECURITY.md)

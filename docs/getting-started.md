@@ -3,39 +3,6 @@ layout: page
 title: Getting started
 ---
 
-
-The install commands use the renamed identities `tooinfinity/laravel-datatable` and `@tooinfinity/laravel-datatable-react`; they require the corresponding packages to be registered on Packagist and published to npm. The legacy Composer package remains indexed as `tooinfinity/inertia-datatables`; see the migration notes below.
-
-## Upgrading from `tooinfinity/inertia-datatables`
-
-This is a breaking package-identity change. Remove the old Composer package and install the renamed package:
-
-```bash
-composer remove tooinfinity/inertia-datatables
-composer require tooinfinity/laravel-datatable
-```
-
-Update PHP imports from `TooInfinity\InertiaDataTables` to `TooInfinity\LaravelDataTable`. Rename `config/inertia-datatables.php` to `config/laravel-datatable.php` and migrate any application references to the new config key. For example:
-
-```php
-// Before
-config('inertia-datatables.default_per_page');
-
-// After
-config('laravel-datatable.default_per_page');
-```
-
-The old namespace and config key are not supported as aliases or fallbacks. Do not install both Composer package names together.
-
-If you use the React npm package, replace it with the renamed package:
-
-```bash
-npm uninstall @tooinfinity/inertia-datatables-react
-npm install @tooinfinity/laravel-datatable-react
-```
-
-Also update Tailwind's `@source` path to the new package name. If you use the short shadcn command, rename the registry namespace in `components.json` from `@inertia-datatables` to `@laravel-datatable`; copied component source does not need to be reinstalled.
-
 ## Backend (Laravel)
 
 ```bash
