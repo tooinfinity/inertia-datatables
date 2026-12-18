@@ -1453,13 +1453,26 @@ To measure the frontend benchmarks with CodSpeed locally, run `codspeed run -m s
 
 ### Frontend version compatibility
 
-The React npm package version and publication are managed manually; they are not synchronized automatically with Composer versions or Git tags. Compatibility is tracked by the shared response contract, not by matching version numbers:
+The React npm package version is managed independently and is not synchronized automatically with Composer versions or Git tags. npm publishing is handled by the opt-in release workflow described below. Compatibility is tracked by the shared response contract, not by matching version numbers:
 
 | React adapter release | Laravel package version | Compatibility |
 | --- | --- | --- |
 | `0.1.0` | `0.2.1` | Initial npm adapter release; supports the response contract provided by Laravel package 0.2.1. |
 
 Update this table when a React adapter release changes its required backend contract. The registry artifacts committed at a release tag provide the matching source snapshot for that tag. The unpinned registry namespace resolves the default branch; use the tag-pinned JSON URL above when consumers need a reproducible registry version. Registry consumers manage copied source independently after installation.
+
+### npm release publishing
+
+The GitHub Actions `Publish npm package` workflow validates the npm tarball and a clean npm consumer, then validates and builds the shadcn registry and its clean consumer before publishing. Publishing uses npm trusted publishing (GitHub Actions OIDC); it does not require a stored npm token. The React adapter version is intentionally independent of the Composer release tag, so a published GitHub Release opts into npm publishing by including both markers in its release notes:
+
+```html
+<!-- npm-publish: true -->
+<!-- npm-version: 0.1.0 -->
+```
+
+`npm-version` must exactly match `packages/react/package.json`. Releases without the opt-in marker do not publish to npm. To test the workflow without a release, run `Publish npm package` with **Run workflow**; this performs the package/registry consumer checks and `npm publish --dry-run` only.
+
+Before enabling publishing, configure `@tooinfinity/laravel-datatable-react` on npm with a trusted publisher for this repository, the `publish-npm.yml` workflow, and the `npm` GitHub Actions environment. Configure required reviewers or another protection rule for that GitHub environment so publishing is explicitly approved. Publishing remains separate from ordinary pull-request CI.
 
 ### Registry artifacts
 
