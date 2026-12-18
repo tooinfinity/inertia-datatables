@@ -391,7 +391,7 @@ The `->hidden()` option marks a column as hidden in the **UI only**. It does **n
 
 | Type | Description | UI Control |
 |------|-------------|------------|
-| `text` (default) | Exact equality by default; `*` acts as a wildcard (`Al*` matches `Alice`), while `null` / `NULL` matches database `NULL` and `not_null` / `NOT_NULL` matches non-`NULL` values | Text input |
+| `text` (default) | Scalar values use exact equality by default; `*` acts as a wildcard (`Al*` matches `Alice`), while `null` / `NULL` matches database `NULL` and `not_null` / `NOT_NULL` matches non-`NULL` values. Array filters use `whereIn`, so these strings are matched literally. | Text input |
 | `select` | Predefined options, single value | Checkbox list |
 | `multi_select` | Predefined options, multiple values | Checkbox list (multiple selections) |
 | `boolean` | True/false values | Yes/No checkboxes |
