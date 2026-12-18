@@ -166,6 +166,19 @@ The component handles pagination, sorting, searching, and filtering through Iner
 - [Contributing](https://github.com/tooinfinity/laravel-datatable/blob/main/.github/CONTRIBUTING.md)
 - [Security policy](https://github.com/tooinfinity/laravel-datatable/blob/main/.github/SECURITY.md)
 
+## npm release publishing
+
+The `Publish npm package` GitHub Actions workflow uses npm trusted publishing (GitHub Actions OIDC). A published GitHub Release opts into publishing by including both markers in its release notes:
+
+```html
+<!-- npm-publish: true -->
+<!-- npm-version: 0.1.0 -->
+```
+
+`npm-version` must match `packages/react/package.json`. Releases without the opt-in marker do not publish. To test without a release, run `Publish npm package` with **Run workflow**; this performs the package and registry checks and `npm publish --dry-run` only.
+
+Before enabling publishing, configure the npm trusted publisher for this repository and `publish-npm.yml`, and protect the GitHub `npm` environment with required reviewer approval. See the [release workflow](.github/workflows/publish-npm.yml) for details.
+
 ## License
 
 Laravel DataTable is open-source software licensed under the [MIT license](LICENSE.md).

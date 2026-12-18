@@ -1,12 +1,15 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { appendFile, cp, mkdir, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const fixtureSource = path.join(repositoryRoot, 'tests/Fixtures/npm-consumer');
+const packageLicensePath = path.join(repositoryRoot, 'packages/react/LICENSE.md');
+const hadPackageLicense = existsSync(packageLicensePath);
 const temporaryDirectory = await mkdtemp(path.join(os.tmpdir(), 'laravel-datatable-npm-'));
 
 function run(args, cwd) {
@@ -64,11 +67,64 @@ try {
     assert.ok(!bundle.includes(bundledRuntime), `${bundledRuntime} should not be bundled`);
   }
 
+  const packageManifest = JSON.parse(
+    await readFile(path.join(repositoryRoot, 'packages/react/package.json'), 'utf8'),
+  );
+  const consumerManifest = JSON.parse(
+    await readFile(path.join(fixtureSource, 'package.json'), 'utf8'),
+  );
+  const consumerDependencies = {
+    ...consumerManifest.dependencies,
+    ...consumerManifest.devDependencies,
+  };
+  const stableSemver = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
+
+  assert.equal(packageManifest.name, '@tooinfinity/laravel-datatable-react');
+  assert.equal(archive.version, packageManifest.version, 'the packed version should match the package manifest');
+  assert.equal(packageManifest.private, undefined, 'the publishable package must not be private');
+  assert.equal(packageManifest.publishConfig?.access, 'public');
+  assert.match(packageManifest.version, stableSemver, 'the npm package version must be stable SemVer');
+
+  for (const [dependency, range] of Object.entries(packageManifest.peerDependencies ?? {})) {
+    assert.ok(typeof range === 'string' && range.trim(), `${dependency} should declare a peer version range`);
+    assert.equal(
+      consumerDependencies[dependency],
+      range,
+      `${dependency} in the clean consumer should match the package peer range`,
+    );
+  }
+
+  for (const entryPoint of [
+    packageManifest.main,
+    packageManifest.module,
+    packageManifest.types,
+    packageManifest.exports?.['.']?.import,
+    packageManifest.exports?.['.']?.types,
+  ]) {
+    assert.ok(entryPoint, 'the package should declare JavaScript and TypeScript entry points');
+    assert.ok(
+      archive.files.some(({ path: filePath }) => filePath === entryPoint.replace(/^\.\//, '')),
+      `the packed package should include its declared entry point ${entryPoint}`,
+    );
+  }
+
   const consumerPackage = path.join(consumerDirectory, 'package.json');
   const packageJson = JSON.parse(await readFile(consumerPackage, 'utf8'));
   packageJson.devDependencies ??= {};
   packageJson.devDependencies['@tooinfinity/laravel-datatable-react'] = `file:${tarballPath}`;
   await writeFile(consumerPackage, `${JSON.stringify(packageJson, null, 2)}\n`);
+
+  const outputDirectory = process.env.NPM_PACKAGE_OUTPUT_DIR;
+
+  if (outputDirectory) {
+    await mkdir(outputDirectory, { recursive: true });
+    const outputTarball = path.join(outputDirectory, archive.filename);
+    await cp(tarballPath, outputTarball);
+
+    if (process.env.GITHUB_OUTPUT) {
+      await appendFile(process.env.GITHUB_OUTPUT, `tarball=${outputTarball}\n`);
+    }
+  }
 
   run(['install', '--no-audit', '--no-fund'], consumerDirectory);
   run(['run', 'typecheck'], consumerDirectory);
@@ -85,4 +141,8 @@ try {
   assert.match(css, /\.rounded-md(?:\s|\{)/, 'Tailwind should generate the package rounded-md utility');
 } finally {
   await rm(temporaryDirectory, { recursive: true, force: true });
+
+  if (!hadPackageLicense) {
+    await rm(packageLicensePath, { force: true });
+  }
 }
