@@ -47,7 +47,9 @@ use Illuminate\Database\Query\Builder as QueryBuilder;
 Column::make('status')
     ->filterable()
     ->filterUsing(function (EloquentBuilder|QueryBuilder $query, mixed $value): EloquentBuilder|QueryBuilder {
-        return $query->where('status', $value);
+        return is_array($value)
+            ? $query->whereIn('status', $value)
+            : $query->where('status', $value);
     });
 ```
 

@@ -40,8 +40,8 @@ The `validation` configuration protects your application against excessive paylo
 
 | Option | Default | Description |
 |--------|---------|-------------|
-| `max_search_length` | `500` | Maximum character length for global and column searches |
-| `max_filter_value_length` | `500` | Maximum character length for individual filter values |
+| `max_search_length` | `500` | Maximum character length for global `search` queries |
+| `max_filter_value_length` | `500` | Maximum character length for individual filter values, including column-specific `searches` and filters |
 | `max_filter_values` | `20` | Maximum number of values in a multi-value filter array |
 | `max_sorts` | `10` | Maximum number of sort columns permitted per request. Returned as `config.max_sorts` from the `QueryConfig` used to parse the request, and used by the frontend multi-sort limit (falls back to `10` for older responses). |
 | `max_filters` | `20` | Maximum number of column filters permitted per request |
@@ -65,5 +65,5 @@ The package implements strict allow-lists for both requests and response data:
 
 - Only columns explicitly defined with `->searchable()`, `->sortable()`, or `->filterable()` can be used in requests. Malicious requests like `sort=users.password` or `filters[email]=admin@example.com` are rejected with clear validation errors instead of server errors.
 - Response rows contain only declared columns by default. Undeclared database attributes are not serialized into the Inertia payload.
-- `->responseKey('id')` explicitly permits one additional row attribute. `->exposeAll()` disables response projection and should only be used when all selected attributes are safe to disclose.
+- `->responseKey('id')` explicitly permits one additional row attribute. `->exposeAll()` disables response projection and also serializes `$appends` accessors, which are not selected columns. Use it only when every exposed attribute and appended accessor is safe to disclose.
 - Eloquent model `$hidden` and `$visible` attributes continue to apply. Query Builder results do not have model-level visibility rules, so declared columns must be reviewed carefully.

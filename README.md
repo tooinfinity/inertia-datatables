@@ -45,11 +45,13 @@ import {
 } from '@tooinfinity/laravel-datatable-react';
 ```
 
-With Tailwind CSS 4, register the package in your application stylesheet:
+With Tailwind CSS 4, register the package in your application stylesheet. For `resources/css/app.css`, the source path is relative to that stylesheet:
 
 ```css
-@source "../node_modules/@tooinfinity/laravel-datatable-react";
+@source "../../node_modules/@tooinfinity/laravel-datatable-react";
 ```
+
+The components use semantic color tokens such as `bg-primary` and `text-muted-foreground`; see the [Tailwind setup guide](https://tooinfinity.github.io/laravel-datatable/getting-started.html#npm-package) to define them.
 
 #### Option 2: shadcn registry
 
@@ -116,12 +118,27 @@ public function index()
 
 Pass the response to the React DataTable component:
 
+For the npm installation:
+
 ```tsx
 import {
     DataTable,
     type DataTableResponse,
 } from '@tooinfinity/laravel-datatable-react';
+```
 
+For the shadcn registry installation:
+
+```tsx
+import {
+    DataTable,
+    type DataTableResponse,
+} from '@/components/data-table';
+```
+
+Use either import in your page:
+
+```tsx
 type User = {
     id: number;
     name: string;
